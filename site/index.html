@@ -56,10 +56,10 @@ nav a{background:var(--fg);color:var(--bg);padding:0 26px;border:0}
 .head :nth-child(2){grid-column:3;text-align:right;padding-right:14px}
 .head :nth-child(3){padding-left:14px}
 .name{white-space:nowrap;display:flex;align-items:center;align-self:stretch}
-.eye{all:unset;box-sizing:border-box;cursor:pointer;display:flex;padding:8px;margin-left:2px;color:var(--dim);opacity:.6;transition:opacity .15s,color .15s}
-.eye svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.3}
-.name:hover .eye,.eye[aria-expanded=true]{opacity:1;color:var(--fg)}
-.eye:focus-visible{outline:2px solid var(--fg);outline-offset:-3px}
+.info{all:unset;box-sizing:border-box;cursor:pointer;display:flex;padding:8px;margin-left:2px;color:var(--dim);opacity:.6;transition:opacity .15s,color .15s}
+.info svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.3}
+.name:hover .info,.info[aria-expanded=true]{opacity:1;color:var(--fg)}
+.info:focus-visible{outline:2px solid var(--fg);outline-offset:-3px}
 #tip{position:fixed;z-index:9;width:max-content;max-width:min(280px,calc(100vw - 32px));padding:14px 16px;background:var(--bg);border:1px solid var(--edge);line-height:1.45;text-wrap:balance;
   opacity:0;visibility:hidden;translate:-4px 0;transition:opacity .15s,translate .15s,visibility .15s}
 #tip.on{opacity:1;visibility:visible;translate:0 0}
@@ -99,7 +99,7 @@ nav a{background:var(--fg);color:var(--bg);padding:0 26px;border:0}
   .row{grid-template-columns:122px 62px 1fr 1fr 56px}
   .head :nth-child(2){padding-right:8px}.head :nth-child(3){padding-left:8px}
   .val{font-size:12px}.val.l{padding-right:8px}
-  .eye{padding:6px;margin-left:0}.eye svg{width:14px;height:14px}
+  .info{padding:6px;margin-left:0}.info svg{width:14px;height:14px}
   .name{cursor:pointer}
 }
 @media (max-width:480px){h1{font-size:18px}.score{gap:26px}.score i{display:none}.score .digits{height:36px}}
@@ -155,17 +155,17 @@ function show(tab){
     `<div class="${c}"><span>${name}</span><p>${digits(wins[id])}<span class="sr">${wins[id]} of ${rows.length}</span><small>wins</small></p></div>`).join('');
   $('chart').innerHTML='<div class="row head" role="row"><span role="columnheader">Shorter is better, scaled per row</span><span role="columnheader">ratatui</span><span role="columnheader">OpenTUI<i>Rust</i></span></div>'+
     rows.map(t=>{const m=t.metrics[tab], max=Math.max(m.ratatui.high,m.opentui.high), [n,tag]=NAMES[t.id];
-      return `<div class="row" role="row"><div role="rowheader" class="name" data-id="${t.id}">${n}${tag?`<i>${tag}</i>`:''}<button class="eye" aria-expanded="false" aria-label="What is ${n}${tag?' '+tag:''}?"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8Z"/><circle cx="8" cy="8" r="2"/></svg></button></div>${val('l','ratatui',m)}${half('l','ratatui',m,max)}${half('r','opentui',m,max)}${val('r','opentui',m)}</div>`}).join('');
+      return `<div class="row" role="row"><div role="rowheader" class="name" data-id="${t.id}">${n}${tag?`<i>${tag}</i>`:''}<button class="info" aria-expanded="false" aria-label="What is ${n}${tag?' '+tag:''}?"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M8 7.3v3.9M8 4.7v1.3"/></svg></button></div>${val('l','ratatui',m)}${half('l','ratatui',m,max)}${half('r','opentui',m,max)}${val('r','opentui',m)}</div>`}).join('');
 }
 /* One pop-up for all tests: hover, keyboard focus or tap. */
 const tip=$('tip'); let open=null, timer;
-function hide(){clearTimeout(timer);if(!open)return;const eye=open.querySelector('.eye');eye.setAttribute('aria-expanded','false');eye.removeAttribute('aria-describedby');open=null;tip.classList.remove('on')}
+function hide(){clearTimeout(timer);if(!open)return;const icon=open.querySelector('.info');icon.setAttribute('aria-expanded','false');icon.removeAttribute('aria-describedby');open=null;tip.classList.remove('on')}
 function reveal(name){
   clearTimeout(timer);if(open===name)return;hide();open=name;
-  const eye=name.querySelector('.eye'),[n,tag]=NAMES[name.dataset.id];
-  eye.setAttribute('aria-expanded','true');eye.setAttribute('aria-describedby','tip');
+  const icon=name.querySelector('.info'),[n,tag]=NAMES[name.dataset.id];
+  icon.setAttribute('aria-expanded','true');icon.setAttribute('aria-describedby','tip');
   tip.innerHTML=`<strong>${n}${tag?' '+tag:''}</strong>${ABOUT[name.dataset.id]}`;
-  const e=eye.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,phone=innerWidth<=900;
+  const e=icon.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,phone=innerWidth<=900;
   let x=phone?16:e.right+6, y=phone?e.bottom+4:e.top+e.height/2-h/2;
   if(phone&&y+h>innerHeight-12)y=e.top-h-4;
   tip.style.left=Math.max(12,Math.min(x,innerWidth-w-12))+'px';tip.style.top=Math.max(12,Math.min(y,innerHeight-h-12))+'px';
@@ -175,7 +175,7 @@ const later=()=>{timer=setTimeout(hide,120)};
 $('chart').addEventListener('pointerover',e=>{const n=e.target.closest('.name');if(e.pointerType==='mouse'&&n)reveal(n)});
 $('chart').addEventListener('pointerout',e=>{const n=e.target.closest('.name');if(e.pointerType==='mouse'&&n&&!n.contains(e.relatedTarget))later()});
 tip.onpointerenter=()=>clearTimeout(timer);tip.onpointerleave=e=>{if(e.pointerType==='mouse')later()};
-$('chart').addEventListener('focusin',e=>{if(e.target.matches('.eye:focus-visible'))reveal(e.target.closest('.name'))});
+$('chart').addEventListener('focusin',e=>{if(e.target.matches('.info:focus-visible'))reveal(e.target.closest('.name'))});
 $('chart').addEventListener('focusout',later);
 let touch=false;addEventListener('pointerdown',e=>{touch=e.pointerType!=='mouse'},true);
 document.addEventListener('click',e=>{const n=e.target.closest('.name');if(n){touch&&open===n?hide():reveal(n)}else if(!tip.contains(e.target))hide()});
