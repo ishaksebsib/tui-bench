@@ -210,7 +210,7 @@ Known before writing this: one exploratory ratatui micro-benchmark (120×40) in 
 | Did contestants get a chance to object? | **No** | Ask both maintainer teams to review their entry |
 | Are the limitations easy to find? | **Yes** | See section 14; repeat them on the results page |
 
-**Not ready to publish.** Also missing: a repository license.
+**Still missing before a release:** the maintainer reviews above.
 
 ## 16. Open decisions
 

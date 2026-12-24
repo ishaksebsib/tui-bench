@@ -81,3 +81,7 @@ Is an entry not how you would write it? Maintainers and users of both libraries 
 - [results](results): raw data of earlier runs
 
 The author has no affiliation with either library.
+
+## License
+
+[MIT](LICENSE). The benchmarked libraries have their own licenses.
