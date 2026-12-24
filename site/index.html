@@ -36,17 +36,17 @@ i{font-style:normal;font-weight:400;color:var(--dim);margin-left:.5em}
 .digits .on{fill:var(--c)}
 h1{padding:0 var(--pad);font-weight:400;font-size:clamp(26px,2.5vw,40px);line-height:1.12;letter-spacing:-.04em}
 footer{height:calc(var(--bar) + 24px);padding:0 var(--pad);display:flex;align-items:center;gap:20px;color:var(--dim)}
-footer a:hover,nav label:hover{color:var(--fg)}
+footer a:hover,nav .tab:hover{color:var(--fg)}
 
 /* right */
 main{display:flex;flex-direction:column;min-width:0;min-height:0}
 nav{display:grid;grid-template-columns:repeat(4,1fr) auto;height:var(--bar);flex:none;border-bottom:1px solid var(--line);text-transform:uppercase}
 nav fieldset{display:contents}
-nav label,nav a{display:flex;align-items:center;justify-content:center;color:var(--dim);border-right:1px solid var(--line);cursor:pointer;position:relative}
+nav .tab,nav a{display:flex;align-items:center;justify-content:center;color:var(--dim);border-right:1px solid var(--line);cursor:pointer;position:relative}
 nav input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
-nav label:has(:checked){color:var(--fg)}
-nav label:has(:checked)::after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:var(--fg)}
-nav label:has(:focus-visible){outline:2px solid var(--fg);outline-offset:-4px}
+nav .tab:has(:checked){color:var(--fg)}
+nav .tab:has(:checked)::after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:var(--fg)}
+nav .tab:has(input:focus-visible){outline:2px solid var(--fg);outline-offset:-4px}
 nav a{background:var(--fg);color:var(--bg);padding:0 26px;border:0}
 .chart{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px var(--pad) 20px}
 .row{flex:1 1 0;min-height:0;max-height:64px;display:grid;grid-template-columns:clamp(120px,13vw,200px) 98px 1fr 1fr 82px;align-items:center;border-bottom:1px solid var(--hair)}
@@ -58,7 +58,8 @@ nav a{background:var(--fg);color:var(--bg);padding:0 26px;border:0}
 .name{white-space:nowrap;display:flex;align-items:center;align-self:stretch}
 .info{all:unset;box-sizing:border-box;cursor:pointer;display:flex;padding:8px;margin-left:2px;color:var(--dim);opacity:.6;transition:opacity .15s,color .15s}
 .info svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.3}
-.name:hover .info,.info[aria-expanded=true]{opacity:1;color:var(--fg)}
+.tab .info{position:relative;z-index:1}
+.name:hover .info,.tab .info:hover,.info[aria-expanded=true]{opacity:1;color:var(--fg)}
 .info:focus-visible{outline:2px solid var(--fg);outline-offset:-3px}
 #tip{position:fixed;z-index:9;width:max-content;max-width:min(280px,calc(100vw - 32px));padding:14px 16px;background:var(--bg);border:1px solid var(--edge);line-height:1.45;text-wrap:balance;
   opacity:0;visibility:hidden;translate:-4px 0;transition:opacity .15s,translate .15s,visibility .15s}
@@ -93,7 +94,7 @@ nav a{background:var(--fg);color:var(--bg);padding:0 26px;border:0}
   .digits{height:48px}
   footer{position:fixed;inset:auto 0 0;height:38px;background:var(--bg);font-size:12px}
   nav{border-top:1px solid var(--line);grid-template-columns:repeat(4,1fr);font-size:12px}
-  nav label:last-of-type{border:0}
+  nav .tab:last-of-type{border:0}
   nav a{display:none}
   .chart{padding:4px var(--pad) 40px}
   .row{grid-template-columns:122px 62px 1fr 1fr 56px}
@@ -126,11 +127,14 @@ const $=id=>document.getElementById(id), tests=JSON.parse($('data').textContent)
 const TABS={speed:['Speed','is faster?'],cpu:['CPU','needs less CPU?'],memory:['Memory','needs less memory?'],output:['Output','sends less output?']};
 const NAMES={startup:['Startup'],idle:['Idle'],sparse:['Small update'],full:['Full redraw'],list:['List','10k'],'list-short':['List','100'],'list-huge':['List','100k'],
   'list-unicode':['List','emoji'],'list-burst':['List','burst'],stream:['Stream'],'stream-unicode':['Stream','emoji'],'stream-burst':['Stream','burst'],diff:['Code diff'],'resize-chat':['Resize']};
-const ABOUT={startup:'Launch the app and wait for its first screen.',idle:'The app is open, but nothing happens.',sparse:'One number changes on a full dashboard.',
+const ABOUT={speed:'How long you wait until the new screen is finished.',cpu:'How long the processor works. Less work saves battery.',
+  memory:'The most memory the app uses at any moment.',output:'How much data the app sends to the terminal. Matters most over SSH.',
+  startup:'Launch the app and wait for its first screen.',idle:'The app is open, but nothing happens.',sparse:'One number changes on a full dashboard.',
   full:'Every character and every color on the screen changes.',list:'Scroll through 10,000 items, one step at a time.','list-short':'Scroll through 100 items, one step at a time.',
   'list-huge':'Scroll through 100,000 items, one step at a time.','list-unicode':'Scroll through 10,000 items with emoji and Asian characters.','list-burst':'2,000 key presses hit the list all at once.',
   stream:'Text appears word by word, like an AI chat reply.','stream-unicode':'Text with emoji and Asian characters appears word by word.','stream-burst':'2,000 words arrive all at once.',
   diff:'Scroll through a colored code diff, line by line.','resize-chat':'Resize the window, so a long chat has to wrap its text again.'};
+const icon=label=>`<button class="info" aria-expanded="false" aria-label="What is ${label}?"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M8 7.3v3.9M8 4.7v1.3"/></svg></button>`;
 const FONT=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001001001001','111101111101111','111101111001111'];
 const num=v=>v===0?'0':v<1000?v.toPrecision(3):v.toLocaleString('en-US');
 const unit=u=>u==='bytes'?'B':u;
@@ -155,34 +159,36 @@ function show(tab){
     `<div class="${c}"><span>${name}</span><p>${digits(wins[id])}<span class="sr">${wins[id]} of ${rows.length}</span><small>wins</small></p></div>`).join('');
   $('chart').innerHTML='<div class="row head" role="row"><span role="columnheader">Shorter is better, scaled per row</span><span role="columnheader">ratatui</span><span role="columnheader">OpenTUI<i>Rust</i></span></div>'+
     rows.map(t=>{const m=t.metrics[tab], max=Math.max(m.ratatui.high,m.opentui.high), [n,tag]=NAMES[t.id];
-      return `<div class="row" role="row"><div role="rowheader" class="name" data-id="${t.id}">${n}${tag?`<i>${tag}</i>`:''}<button class="info" aria-expanded="false" aria-label="What is ${n}${tag?' '+tag:''}?"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M8 7.3v3.9M8 4.7v1.3"/></svg></button></div>${val('l','ratatui',m)}${half('l','ratatui',m,max)}${half('r','opentui',m,max)}${val('r','opentui',m)}</div>`}).join('');
+      return `<div class="row" role="row"><div role="rowheader" class="name" data-id="${t.id}">${n}${tag?`<i>${tag}</i>`:''}${icon(n+(tag?' '+tag:''))}</div>${val('l','ratatui',m)}${half('l','ratatui',m,max)}${half('r','opentui',m,max)}${val('r','opentui',m)}</div>`}).join('');
 }
-/* One pop-up for all tests: hover, keyboard focus or tap. */
+/* One pop-up for all tests and tabs: hover, keyboard focus or tap. On a tab only the icon opens it. */
+const host=e=>e.closest('.name')||e.closest('.tab .info')?.parentElement;
 const tip=$('tip'); let open=null, timer;
 function hide(){clearTimeout(timer);if(!open)return;const icon=open.querySelector('.info');icon.setAttribute('aria-expanded','false');icon.removeAttribute('aria-describedby');open=null;tip.classList.remove('on')}
 function reveal(name){
   clearTimeout(timer);if(open===name)return;hide();open=name;
-  const icon=name.querySelector('.info'),[n,tag]=NAMES[name.dataset.id];
+  const icon=name.querySelector('.info'),tab=name.matches('.tab'),[n,tag]=tab?[TABS[name.dataset.id][0]]:NAMES[name.dataset.id];
   icon.setAttribute('aria-expanded','true');icon.setAttribute('aria-describedby','tip');
   tip.innerHTML=`<strong>${n}${tag?' '+tag:''}</strong>${ABOUT[name.dataset.id]}`;
   const e=icon.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,phone=innerWidth<=900;
   let x=phone?16:e.right+6, y=phone?e.bottom+4:e.top+e.height/2-h/2;
+  if(tab){x=e.left+e.width/2-w/2;y=name.getBoundingClientRect().bottom+8}
   if(phone&&y+h>innerHeight-12)y=e.top-h-4;
   tip.style.left=Math.max(12,Math.min(x,innerWidth-w-12))+'px';tip.style.top=Math.max(12,Math.min(y,innerHeight-h-12))+'px';
   tip.classList.add('on');
 }
 const later=()=>{timer=setTimeout(hide,120)};
-$('chart').addEventListener('pointerover',e=>{const n=e.target.closest('.name');if(e.pointerType==='mouse'&&n)reveal(n)});
-$('chart').addEventListener('pointerout',e=>{const n=e.target.closest('.name');if(e.pointerType==='mouse'&&n&&!n.contains(e.relatedTarget))later()});
+document.addEventListener('pointerover',e=>{const n=host(e.target);if(e.pointerType==='mouse'&&n)reveal(n)});
+document.addEventListener('pointerout',e=>{const n=host(e.target);if(e.pointerType==='mouse'&&n&&host(e.relatedTarget||tip)!==n)later()});
 tip.onpointerenter=()=>clearTimeout(timer);tip.onpointerleave=e=>{if(e.pointerType==='mouse')later()};
-$('chart').addEventListener('focusin',e=>{if(e.target.matches('.info:focus-visible'))reveal(e.target.closest('.name'))});
-$('chart').addEventListener('focusout',later);
+document.addEventListener('focusin',e=>{if(e.target.matches('.info:focus-visible'))reveal(host(e.target))});
+document.addEventListener('focusout',later);
 let touch=false;addEventListener('pointerdown',e=>{touch=e.pointerType!=='mouse'},true);
-document.addEventListener('click',e=>{const n=e.target.closest('.name');if(n){touch&&open===n?hide():reveal(n)}else if(!tip.contains(e.target))hide()});
+document.addEventListener('click',e=>{const n=host(e.target);if(n){touch&&open===n?hide():reveal(n)}else if(!tip.contains(e.target))hide()});
 addEventListener('keydown',e=>{if(e.key==='Escape')hide()});addEventListener('resize',hide);
 
 const first=TABS[location.hash.slice(1)]?location.hash.slice(1):'speed';
-$('tabs').innerHTML='<legend class="sr">Measurement</legend>'+Object.entries(TABS).map(([id,[n]])=>`<label><input type="radio" name="tab" value="${id}"${id===first?' checked':''}>${n}</label>`).join('');
+$('tabs').innerHTML='<legend class="sr">Measurement</legend>'+Object.entries(TABS).map(([id,[n]])=>`<div class="tab" data-id="${id}"><label><input type="radio" name="tab" value="${id}"${id===first?' checked':''}>${n}</label>${icon(n)}</div>`).join('');
 $('tabs').onchange=e=>{show(e.target.value);history.replaceState(null,'','#'+e.target.value)};
 show(first);
 </script>
