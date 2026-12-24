@@ -120,9 +120,9 @@ Results from the two tracks never share a table.
 
 **Before a run on Linux:** bare metal, `performance` governor, boost off, reserved cores. Any setting that was not possible is reported.
 
-**Noise check, every platform:** each contestant is also run as if it were two. If the harness finds a difference between them, the run is too noisy to publish.
+**Noise check, every platform:** each contestant is also run as if it were two. With 95% intervals, a few false differences are expected by chance. If more than 5% of the comparisons show one, the run is too noisy to publish.
 
-Trials on 2026-12-24 (W3, 120×40): with 3 launches this check failed for latency p95 and p99. With 10 launches it passed for every metric. After the correction for few launches, a check of both libraries on all workloads (3 launches, 220 runs) found no difference in any of 238 comparisons.
+Trials on 2026-12-24 (W3, 120×40): with 3 launches this check failed for latency p95 and p99. With 10 launches it passed for every metric. After the correction for few launches, a check of both libraries on all workloads (3 launches, 196 runs) found 2 false differences in 206 comparisons, or 1%.
 
 ## 8. Build
 
