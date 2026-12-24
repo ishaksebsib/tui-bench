@@ -21,7 +21,7 @@ Measured on Apple M4 Pro, macOS 27.2.1, in a 120×40 terminal.
 
 The library maintainers have not reviewed the test apps yet.
 
-**[Full report](BENCHMARKS.md)** · [Method](SPEC.md) · [Raw data](results)
+**[Website](https://ishaksebsib.github.io/tui-bench/)** · [Full report](BENCHMARKS.md) · [Method](SPEC.md) · [Raw data](results)
 
 ## Run it
 
