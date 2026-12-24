@@ -3,10 +3,10 @@
 **Question:** for the same terminal UI at the same size, how much time, CPU, memory and output do ratatui and OpenTUI need?
 
 <!-- begin:status -->
-Measured on Apple M4 Pro, macOS 27.2.1, in a 120×40 terminal. Lower is better.
+Measured on Apple M4 Pro, macOS 27.2.1, in a 120×40 terminal.
 <!-- end:status -->
 
-The maintainers of ratatui and OpenTUI have not reviewed the entries yet, so results may still change.
+Lower is better in every table. The maintainers of ratatui and OpenTUI have not reviewed the entries yet, so results may still change.
 
 - [Summary](#summary)
 - [Setup](#setup)
@@ -223,6 +223,7 @@ The rules for fair entries are in [SPEC.md](SPEC.md#10-fairness-rules).
 - **Same screens:** every measured update was checked cell by cell.
 - **Independent review:** before the measurements, a separate AI reviewer checked entries, harness and statistics. It found, for example, that hidden rows cost OpenTUI up to 44% extra work, which was fixed.
 - **Not reviewed yet** by the maintainers of ratatui or OpenTUI.
+- **No affiliation:** the author has no ties to either library.
 
 ## Limits
 

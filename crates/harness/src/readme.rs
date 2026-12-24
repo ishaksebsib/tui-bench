@@ -65,7 +65,7 @@ fn status(results: &Results, (cols, rows): (u16, u16)) -> String {
         "full" => "",
         _ => "**Early trial, not an official result:** only a few launches per test. ",
     };
-    format!("{trial}Measured on {}, {}, in a {cols}×{rows} terminal. Lower is better.", m.cpu, m.os)
+    format!("{trial}Measured on {}, {}, in a {cols}×{rows} terminal.", m.cpu, m.os)
 }
 
 fn count(speed: &[Comparison]) -> String {
