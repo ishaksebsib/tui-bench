@@ -64,7 +64,7 @@ usage: cargo tui-bench <command>
       --seed <number>   repeat the order of an earlier run
       --out <folder>    where to write results.json and report.md
   report <results.json> print the report of an earlier run
-  readme <results.json> update the charts and tables in README.md and BENCHMARKS.md
+  readme <results.json> update README.md, BENCHMARKS.md, the charts and the website
   list                  list the workloads";
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;

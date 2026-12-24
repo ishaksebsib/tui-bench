@@ -1,24 +1,27 @@
-//! Writes the charts and tables of README.md and BENCHMARKS.md from a results file, so that no
+//! Writes the charts, the tables of README.md and BENCHMARKS.md, and the data of the website from a results file, so that no
 //! number is copied by hand. The text around them is written by people.
 
 use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::path::Path;
 
+use serde_json::json;
+
 use crate::report::{Comparison, Results, compare, number, show};
-use crate::stats::Verdict;
+use crate::stats::{Estimate, Verdict};
 use crate::workload::Workload;
 
 const SPEED: [&str; 3] = ["latency p50", "first frame, median", "time until"];
 const SLOW: [&str; 2] = ["latency p95", "first frame, p95"];
 
-/// Updates both files and the charts in `docs/charts`.
+/// Updates all three files and the charts in `docs/charts`.
 pub fn update(root: &Path, results: &Results, size: (u16, u16), source: &str) -> Result<(), String> {
     let get = |prefixes: &[&str]| compare(results, size, prefixes);
     let (speed, memory) = (get(&SPEED), get(&["peak memory, private", "peak memory, resident"]));
+    let (cpu, output) = (get(&["CPU"]), get(&["output"]));
     let charts = [
-        ("speed", "Time needed: OpenTUI compared with ratatui", "faster", &speed),
-        ("memory", "Peak memory: OpenTUI compared with ratatui", "uses less", &memory),
+        ("speed", "Time needed: OpenTUI for Rust compared with ratatui", "faster", &speed),
+        ("memory", "Peak memory: OpenTUI for Rust compared with ratatui", "uses less", &memory),
     ];
     std::fs::create_dir_all(root.join("docs/charts")).map_err(|error| error.to_string())?;
     for (name, title, word, rows) in charts {
@@ -35,12 +38,13 @@ pub fn update(root: &Path, results: &Results, size: (u16, u16), source: &str) ->
         ("speed-detail", table(&speed, "Faster", true)),
         ("sizes", sizes(results)),
         ("slow", table(&get(&SLOW), "Faster", true)),
-        ("cpu", table(&get(&["CPU"]), "Less CPU", true)),
+        ("cpu", table(&cpu, "Less CPU", true)),
         ("memory", table(&memory, "Less memory", true)),
-        ("output", table(&get(&["output"]), "Less output", true)),
+        ("output", table(&output, "Less output", true)),
         ("setup", setup(results, size, source)),
+        ("site", site(&[("speed", &speed), ("cpu", &cpu), ("memory", &memory), ("output", &output)])),
     ];
-    for file in ["README.md", "BENCHMARKS.md"] {
+    for file in ["README.md", "BENCHMARKS.md", "site/index.html"] {
         let path = root.join(file);
         let mut text = std::fs::read_to_string(&path).map_err(|error| format!("{file}: {error}"))?;
         for (name, block) in &blocks {
@@ -59,6 +63,32 @@ fn replace(text: &str, name: &str, block: &str) -> Result<String, String> {
     Ok(format!("{before}{begin}\n{}\n{end}{after}", block.trim_end()))
 }
 
+/// The data of the website, with the same rounding as the tables.
+fn site(metrics: &[(&str, &[Comparison])]) -> String {
+    let round = |value: f64| number(value).parse::<f64>().unwrap_or(value);
+    let estimate = |e: &Estimate| {
+        let (low, high) = e.interval.unwrap_or((e.value, e.value));
+        json!({ "value": round(e.value), "low": round(low), "high": round(high) })
+    };
+    let one = |workload: Workload| {
+        let measured = metrics.iter().filter_map(|(name, rows)| {
+            let row = rows.iter().find(|row| row.workload == workload)?;
+            let winner = match row.verdict {
+                Verdict::FirstLower => "opentui",
+                Verdict::SecondLower => "ratatui",
+                Verdict::Tie => "tie",
+                Verdict::Unknown => "unknown",
+            };
+            let [opentui, ratatui] = row.values.each_ref().map(estimate);
+            let value = json!({ "unit": row.unit, "winner": winner, "opentui": opentui, "ratatui": ratatui });
+            Some((name.to_string(), value))
+        });
+        json!({ "id": workload.name(), "metrics": measured.collect::<serde_json::Map<_, _>>() })
+    };
+    let tests: Vec<_> = Workload::ALL.into_iter().map(one).collect();
+    format!("<script type=\"application/json\" id=\"data\">{}</script>", json!(tests))
+}
+
 fn status(results: &Results, (cols, rows): (u16, u16)) -> String {
     let m = &results.machine;
     let trial = match results.mode.as_str() {
@@ -73,7 +103,7 @@ fn count(speed: &[Comparison]) -> String {
     let open = wins(Verdict::Tie) + wins(Verdict::Unknown);
     let rest = if open > 0 { format!(" {open} had no clear winner.") } else { String::new() };
     format!(
-        "Of {} speed tests, OpenTUI was faster in **{}** and ratatui in **{}**.{rest}",
+        "Of {} speed tests, OpenTUI for Rust was faster in **{}** and ratatui in **{}**.{rest}",
         speed.len(),
         wins(Verdict::FirstLower),
         wins(Verdict::SecondLower),
@@ -138,7 +168,7 @@ fn setup(results: &Results, (cols, rows): (u16, u16), source: &str) -> String {
     let changes = if m.uncommitted_changes { ", with uncommitted changes" } else { "" };
     let mut out = "| | |\n|---|---|\n".to_owned();
     for (name, value) in [
-        ("Libraries", "ratatui 0.30.2 with crossterm 0.29.0, OpenTUI 0.9.19".to_owned()),
+        ("Libraries", "ratatui 0.30.2 with crossterm 0.29.0, OpenTUI for Rust 0.9.19".to_owned()),
         ("Machine", format!("{} ({}), {} cores, {} GB", m.cpu, m.model, m.cores, m.memory_gb)),
         ("System", format!("{}, {}", m.os, m.rustc)),
         ("Build", m.build.clone()),
@@ -171,8 +201,8 @@ const LIGHT: Theme = Theme {
     text: "#191919",
     muted: "#666666",
     grid: "#dddddd",
-    ratatui: "#257de0",
-    opentui: "#f47230",
+    ratatui: "#f47230",
+    opentui: "#257de0",
 };
 const DARK: Theme = Theme {
     name: "dark",
@@ -180,8 +210,8 @@ const DARK: Theme = Theme {
     text: "#efefef",
     muted: "#9c9c9c",
     grid: "#3a3a3a",
-    ratatui: "#338ced",
-    opentui: "#e76624",
+    ratatui: "#e76624",
+    opentui: "#338ced",
 };
 
 const WIDTH: f64 = 840.0;
@@ -194,7 +224,7 @@ const ROW: f64 = 28.0;
 /// logarithmic, so that twice as fast and half as fast are equally far from the middle.
 fn chart(title: &str, word: &str, rows: &[Comparison], theme: &Theme) -> String {
     let rows: Vec<_> = rows.iter().filter_map(|row| Some((row, row.ratio?))).collect();
-    let ends = |(_, ratio): &(&Comparison, crate::stats::Estimate)| {
+    let ends = |(_, ratio): &(&Comparison, Estimate)| {
         let (low, high) = ratio.interval.unwrap_or((ratio.value, ratio.value));
         [low.min(ratio.value), high.max(ratio.value)]
     };

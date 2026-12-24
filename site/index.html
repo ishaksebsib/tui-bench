@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tui-bench: ratatui vs OpenTUI for Rust</title>
+<meta name="description" content="Speed, CPU time, memory and output of two Rust terminal UI libraries: ratatui and OpenTUI for Rust.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16'/%3E%3Cpath fill='%23fff' d='M3 4h5v3H3zM3 9h10v3H3z'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Geist;src:url(fonts/Geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(fonts/GeistMono.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;
+  --bg:#fff;--fg:#0a0a0a;--dim:#6b6b6b;--line:#e6e6e6;--hair:#f0f0f0;--off:#f1f1f1;--rest:#d4d4d4;--edge:#c9c9c9;--ratatui:#d9500b;--opentui:#0068d6;
+  --bar:56px;--pad:32px}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#000;--fg:#ededed;--dim:#8f8f8f;--line:#242424;--hair:#161616;--off:#111;--rest:#333;--edge:#3d3d3d;--ratatui:#ff7a33;--opentui:#3d94ff}}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:grid;grid-template-columns:minmax(300px,30%) 1fr;height:100dvh;min-height:520px;background:var(--bg);color:var(--fg);
+  font:400 15px/1.3 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.mono,nav,footer{font-family:"Geist Mono",ui-monospace,monospace;font-size:13px}
+:focus-visible{outline:2px solid var(--fg);outline-offset:-4px}
+
+/* left */
+aside{display:flex;flex-direction:column;border-right:1px solid var(--line);min-width:0}
+.logo{height:var(--bar);padding:0 var(--pad);display:flex;align-items:center;gap:10px;font-weight:500;font-size:16px;letter-spacing:-.01em}
+.logo svg{width:20px;height:20px;fill:currentColor}
+.score{flex:1;display:flex;flex-direction:column;justify-content:center;gap:clamp(20px,5vh,48px);padding:0 var(--pad);min-height:0}
+.score div{display:flex;flex-direction:column;gap:14px}
+i{font-style:normal;font-weight:400;color:var(--dim);margin-left:.5em}
+.score p{display:flex;align-items:flex-end;gap:14px;position:relative}
+.score small{font-size:inherit;color:var(--dim);line-height:1}
+.digits{height:clamp(56px,13vh,132px);width:auto;display:block;align-self:flex-start;overflow:visible}
+.digits rect{fill:var(--off);transition:fill .35s}
+.digits .on{fill:var(--c)}
+h1{padding:0 var(--pad);font-weight:400;font-size:clamp(26px,2.5vw,40px);line-height:1.12;letter-spacing:-.04em}
+footer{height:calc(var(--bar) + 24px);padding:0 var(--pad);display:flex;align-items:center;gap:20px;color:var(--dim)}
+footer a:hover,nav label:hover{color:var(--fg)}
+
+/* right */
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+nav{display:grid;grid-template-columns:repeat(4,1fr) auto;height:var(--bar);flex:none;border-bottom:1px solid var(--line);text-transform:uppercase}
+nav fieldset{display:contents}
+nav label,nav a{display:flex;align-items:center;justify-content:center;color:var(--dim);border-right:1px solid var(--line);cursor:pointer;position:relative}
+nav input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+nav label:has(:checked){color:var(--fg)}
+nav label:has(:checked)::after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:var(--fg)}
+nav label:has(:focus-visible){outline:2px solid var(--fg);outline-offset:-4px}
+nav a{background:var(--fg);color:var(--bg);padding:0 26px;border:0}
+.chart{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px var(--pad) 20px}
+.row{flex:1 1 0;min-height:0;max-height:64px;display:grid;grid-template-columns:clamp(120px,13vw,200px) 98px 1fr 1fr 82px;align-items:center;border-bottom:1px solid var(--hair)}
+.row:last-child{border:0}
+.head{font-weight:500}
+.head :nth-child(1){font-weight:400;color:var(--dim);grid-column:1/3}
+.head :nth-child(2){grid-column:3;text-align:right;padding-right:14px}
+.head :nth-child(3){padding-left:14px}
+.name{white-space:nowrap;display:flex;align-items:center;align-self:stretch}
+.eye{all:unset;box-sizing:border-box;cursor:pointer;display:flex;padding:8px;margin-left:2px;color:var(--dim);opacity:.6;transition:opacity .15s,color .15s}
+.eye svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.3}
+.name:hover .eye,.eye[aria-expanded=true]{opacity:1;color:var(--fg)}
+.eye:focus-visible{outline:2px solid var(--fg);outline-offset:-3px}
+#tip{position:fixed;z-index:9;width:max-content;max-width:min(280px,calc(100vw - 32px));padding:14px 16px;background:var(--bg);border:1px solid var(--edge);line-height:1.45;text-wrap:balance;
+  opacity:0;visibility:hidden;translate:-4px 0;transition:opacity .15s,translate .15s,visibility .15s}
+#tip.on{opacity:1;visibility:visible;translate:0 0}
+#tip strong{display:block;font:500 12px/1 "Geist Mono",ui-monospace,monospace;text-transform:uppercase;color:var(--dim);margin-bottom:9px}
+.val{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.val{text-align:right}.val.l{padding-right:16px}
+.val.win{color:var(--fg);font-weight:500}
+.val small{font-size:.85em;color:var(--dim);font-weight:400;margin-left:3px}
+.half{align-self:stretch;display:flex;align-items:center;position:relative}
+.half.l{justify-content:flex-end}
+.half.r{border-left:1px solid var(--line)}
+.half b{height:clamp(8px,1.7vh,16px);width:calc(var(--w)*100%);background:var(--rest);transition:width .5s cubic-bezier(.2,.8,.2,1),background .35s}
+.half b.win{background:var(--c)}
+.half u{position:absolute;height:clamp(6px,1.1vh,10px);border:solid var(--fg);border-width:0 1px;opacity:.55;width:max(1px,calc((var(--hi) - var(--lo))*100%));transition:.5s cubic-bezier(.2,.8,.2,1)}
+.half u::after{content:"";position:absolute;inset:50% 0 auto;border-top:1px solid var(--fg)}
+.half.l u{right:calc(var(--lo)*100%)}
+.half.r u{left:calc(var(--lo)*100%)}
+.r-c{--c:var(--ratatui)}.o-c{--c:var(--opentui)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+@media (max-width:900px){
+  :root{--pad:16px;--bar:46px}
+  body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);font-size:13px}
+  aside{border:0;display:grid;grid-template-columns:1fr auto;align-items:center;padding-bottom:14px}
+  .logo,h1{grid-column:1}
+  h1{font-size:20px;white-space:nowrap}
+  .score small{display:none}
+  .head :nth-child(1){font-size:11px;white-space:nowrap}
+  .score{grid-column:2;grid-row:1/3;flex-direction:row;gap:18px;padding-top:14px}
+  .score div{gap:8px}
+  .digits{height:48px}
+  footer{position:fixed;inset:auto 0 0;height:38px;background:var(--bg);font-size:12px}
+  nav{border-top:1px solid var(--line);grid-template-columns:repeat(4,1fr);font-size:12px}
+  nav label:last-of-type{border:0}
+  nav a{display:none}
+  .chart{padding:4px var(--pad) 40px}
+  .row{grid-template-columns:122px 62px 1fr 1fr 56px}
+  .head :nth-child(2){padding-right:8px}.head :nth-child(3){padding-left:8px}
+  .val{font-size:12px}.val.l{padding-right:8px}
+  .eye{padding:6px;margin-left:0}.eye svg{width:14px;height:14px}
+  .name{cursor:pointer}
+}
+@media (max-width:480px){h1{font-size:18px}.score{gap:26px}.score i{display:none}.score .digits{height:36px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<aside>
+  <a class="logo" href="https://github.com/ishaksebsib/tui-bench"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M0 2h8v5H0zM0 9h16v5H0z"/></svg>tui-bench</a>
+  <div class="score" id="score"></div>
+  <h1>Which Rust TUI<br><span id="ask"></span></h1>
+  <footer><a href="https://github.com/ishaksebsib/tui-bench/blob/main/BENCHMARKS.md">Report</a><a href="https://github.com/ishaksebsib/tui-bench/blob/main/SPEC.md">Method</a><a href="https://github.com/ishaksebsib/tui-bench/tree/main/results">Data</a></footer>
+</aside>
+<main>
+  <nav><fieldset id="tabs"></fieldset><a href="https://github.com/ishaksebsib/tui-bench">GitHub&nbsp;↗</a></nav>
+  <div class="chart" id="chart" role="table" aria-label="Results"></div>
+</main>
+<div id="tip" role="tooltip"></div>
+<!-- begin:site -->
+<script type="application/json" id="data">[{"id":"startup","metrics":{"cpu":{"opentui":{"high":15.5,"low":13.6,"value":14.5},"ratatui":{"high":8.15,"low":7.6,"value":7.85},"unit":"ms","winner":"ratatui"},"memory":{"opentui":{"high":5.54,"low":5.51,"value":5.52},"ratatui":{"high":2.32,"low":2.31,"value":2.31},"unit":"MB","winner":"ratatui"},"speed":{"opentui":{"high":15.2,"low":13.7,"value":14.3},"ratatui":{"high":9.56,"low":8.58,"value":8.92},"unit":"ms","winner":"ratatui"}}},{"id":"idle","metrics":{"cpu":{"opentui":{"high":0.0,"low":0.0,"value":0.0},"ratatui":{"high":0.0,"low":0.0,"value":0.0},"unit":"ms","winner":"tie"},"memory":{"opentui":{"high":5.55,"low":5.46,"value":5.51},"ratatui":{"high":2.33,"low":2.3,"value":2.31},"unit":"MB","winner":"ratatui"},"output":{"opentui":{"high":0.0,"low":0.0,"value":0.0},"ratatui":{"high":0.0,"low":0.0,"value":0.0},"unit":"bytes","winner":"tie"}}},{"id":"sparse","metrics":{"cpu":{"opentui":{"high":278.0,"low":237.0,"value":242.0},"ratatui":{"high":720.0,"low":716.0,"value":717.0},"unit":"µs","winner":"opentui"},"memory":{"opentui":{"high":5.66,"low":5.48,"value":5.54},"ratatui":{"high":2.34,"low":2.32,"value":2.34},"unit":"MB","winner":"ratatui"},"output":{"opentui":{"high":61.1,"low":61.1,"value":61.1},"ratatui":{"high":54.1,"low":54.1,"value":54.1},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":0.275,"low":0.248,"value":0.257},"ratatui":{"high":0.726,"low":0.722,"value":0.724},"unit":"ms","winner":"opentui"}}},{"id":"full","metrics":{"cpu":{"opentui":{"high":1613.0,"low":1605.0,"value":1609.0},"ratatui":{"high":1896.0,"low":1881.0,"value":1888.0},"unit":"µs","winner":"opentui"},"memory":{"opentui":{"high":3.9,"low":3.78,"value":3.8},"ratatui":{"high":1.87,"low":1.87,"value":1.87},"unit":"MB","winner":"ratatui"},"output":{"opentui":{"high":47676.0,"low":47676.0,"value":47676.0},"ratatui":{"high":31496.0,"low":31496.0,"value":31496.0},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":1.66,"low":1.65,"value":1.65},"ratatui":{"high":1.91,"low":1.9,"value":1.9},"unit":"ms","winner":"opentui"}}},{"id":"list","metrics":{"cpu":{"opentui":{"high":471.0,"low":466.0,"value":469.0},"ratatui":{"high":711.0,"low":702.0,"value":708.0},"unit":"µs","winner":"opentui"},"memory":{"opentui":{"high":4.77,"low":4.71,"value":4.76},"ratatui":{"high":6.77,"low":6.75,"value":6.77},"unit":"MB","winner":"opentui"},"output":{"opentui":{"high":4914.0,"low":4914.0,"value":4914.0},"ratatui":{"high":2800.0,"low":2800.0,"value":2800.0},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":0.487,"low":0.483,"value":0.485},"ratatui":{"high":0.732,"low":0.73,"value":0.731},"unit":"ms","winner":"opentui"}}},{"id":"list-short","metrics":{"cpu":{"opentui":{"high":472.0,"low":466.0,"value":467.0},"ratatui":{"high":699.0,"low":693.0,"value":698.0},"unit":"µs","winner":"opentui"},"memory":{"opentui":{"high":3.72,"low":3.66,"value":3.69},"ratatui":{"high":2.1,"low":2.05,"value":2.08},"unit":"MB","winner":"ratatui"},"output":{"opentui":{"high":5161.0,"low":5161.0,"value":5161.0},"ratatui":{"high":2751.0,"low":2751.0,"value":2751.0},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":0.486,"low":0.483,"value":0.484},"ratatui":{"high":0.724,"low":0.72,"value":0.722},"unit":"ms","winner":"opentui"}}},{"id":"list-huge","metrics":{"cpu":{"opentui":{"high":474.0,"low":465.0,"value":469.0},"ratatui":{"high":712.0,"low":700.0,"value":703.0},"unit":"µs","winner":"opentui"},"memory":{"opentui":{"high":13.9,"low":13.8,"value":13.8},"ratatui":{"high":49.3,"low":49.3,"value":49.3},"unit":"MB","winner":"opentui"},"output":{"opentui":{"high":4914.0,"low":4914.0,"value":4914.0},"ratatui":{"high":2800.0,"low":2800.0,"value":2800.0},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":0.495,"low":0.485,"value":0.488},"ratatui":{"high":0.733,"low":0.726,"value":0.729},"unit":"ms","winner":"opentui"}}},{"id":"list-unicode","metrics":{"cpu":{"opentui":{"high":599.0,"low":589.0,"value":594.0},"ratatui":{"high":713.0,"low":705.0,"value":709.0},"unit":"µs","winner":"opentui"},"memory":{"opentui":{"high":4.75,"low":4.63,"value":4.69},"ratatui":{"high":6.76,"low":6.69,"value":6.75},"unit":"MB","winner":"opentui"},"output":{"opentui":{"high":5531.0,"low":5531.0,"value":5531.0},"ratatui":{"high":2931.0,"low":2931.0,"value":2931.0},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":0.614,"low":0.607,"value":0.611},"ratatui":{"high":0.734,"low":0.729,"value":0.731},"unit":"ms","winner":"opentui"}}},{"id":"list-burst","metrics":{"cpu":{"opentui":{"high":1.47,"low":1.42,"value":1.45},"ratatui":{"high":0.9,"low":0.882,"value":0.887},"unit":"µs","winner":"ratatui"},"memory":{"opentui":{"high":4.68,"low":4.58,"value":4.62},"ratatui":{"high":6.82,"low":6.77,"value":6.8},"unit":"MB","winner":"opentui"},"output":{"opentui":{"high":5.96,"low":5.96,"value":5.96},"ratatui":{"high":1.5,"low":1.5,"value":1.5},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":26.5,"low":20.2,"value":24.1},"ratatui":{"high":2.08,"low":2.04,"value":2.05},"unit":"ms","winner":"ratatui"}}},{"id":"stream","metrics":{"cpu":{"opentui":{"high":374.0,"low":368.0,"value":371.0},"ratatui":{"high":629.0,"low":619.0,"value":625.0},"unit":"µs","winner":"opentui"},"memory":{"opentui":{"high":4.91,"low":4.8,"value":4.84},"ratatui":{"high":2.29,"low":2.27,"value":2.29},"unit":"MB","winner":"ratatui"},"output":{"opentui":{"high":676.0,"low":676.0,"value":676.0},"ratatui":{"high":573.0,"low":573.0,"value":573.0},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":0.359,"low":0.356,"value":0.357},"ratatui":{"high":0.612,"low":0.607,"value":0.609},"unit":"ms","winner":"opentui"}}},{"id":"stream-unicode","metrics":{"cpu":{"opentui":{"high":491.0,"low":479.0,"value":483.0},"ratatui":{"high":762.0,"low":754.0,"value":755.0},"unit":"µs","winner":"opentui"},"memory":{"opentui":{"high":4.88,"low":4.78,"value":4.81},"ratatui":{"high":2.31,"low":2.28,"value":2.29},"unit":"MB","winner":"ratatui"},"output":{"opentui":{"high":796.0,"low":796.0,"value":796.0},"ratatui":{"high":523.0,"low":523.0,"value":523.0},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":0.474,"low":0.461,"value":0.465},"ratatui":{"high":0.75,"low":0.747,"value":0.748},"unit":"ms","winner":"opentui"}}},{"id":"stream-burst","metrics":{"cpu":{"opentui":{"high":17.4,"low":16.5,"value":16.8},"ratatui":{"high":1.58,"low":1.54,"value":1.55},"unit":"µs","winner":"ratatui"},"memory":{"opentui":{"high":8.63,"low":7.18,"value":8.09},"ratatui":{"high":2.23,"low":2.19,"value":2.21},"unit":"MB","winner":"ratatui"},"output":{"opentui":{"high":9.89,"low":9.89,"value":9.89},"ratatui":{"high":2.93,"low":2.93,"value":2.93},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":40.3,"low":38.8,"value":39.5},"ratatui":{"high":3.44,"low":3.35,"value":3.39},"unit":"ms","winner":"ratatui"}}},{"id":"diff","metrics":{"cpu":{"opentui":{"high":553.0,"low":548.0,"value":550.0},"ratatui":{"high":815.0,"low":809.0,"value":812.0},"unit":"µs","winner":"opentui"},"memory":{"opentui":{"high":7.85,"low":7.74,"value":7.77},"ratatui":{"high":2.53,"low":2.49,"value":2.51},"unit":"MB","winner":"ratatui"},"output":{"opentui":{"high":8583.0,"low":8583.0,"value":8583.0},"ratatui":{"high":6344.0,"low":6344.0,"value":6344.0},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":0.565,"low":0.562,"value":0.564},"ratatui":{"high":0.824,"low":0.82,"value":0.822},"unit":"ms","winner":"opentui"}}},{"id":"resize-chat","metrics":{"cpu":{"opentui":{"high":4427.0,"low":4358.0,"value":4389.0},"ratatui":{"high":6504.0,"low":6422.0,"value":6471.0},"unit":"µs","winner":"opentui"},"memory":{"opentui":{"high":15.2,"low":14.9,"value":15.0},"ratatui":{"high":3.35,"low":3.2,"value":3.23},"unit":"MB","winner":"ratatui"},"output":{"opentui":{"high":13458.0,"low":13458.0,"value":13458.0},"ratatui":{"high":4865.0,"low":4865.0,"value":4865.0},"unit":"bytes","winner":"ratatui"},"speed":{"opentui":{"high":4.12,"low":4.06,"value":4.09},"ratatui":{"high":6.58,"low":6.48,"value":6.53},"unit":"ms","winner":"opentui"}}}]</script>
+<!-- end:site -->
+<script>
+const $=id=>document.getElementById(id), tests=JSON.parse($('data').textContent);
+const TABS={speed:['Speed','is faster?'],cpu:['CPU','needs less CPU?'],memory:['Memory','needs less memory?'],output:['Output','sends less output?']};
+const NAMES={startup:['Startup'],idle:['Idle'],sparse:['Small update'],full:['Full redraw'],list:['List','10k'],'list-short':['List','100'],'list-huge':['List','100k'],
+  'list-unicode':['List','emoji'],'list-burst':['List','burst'],stream:['Stream'],'stream-unicode':['Stream','emoji'],'stream-burst':['Stream','burst'],diff:['Code diff'],'resize-chat':['Resize']};
+const ABOUT={startup:'Launch the app and wait for its first screen.',idle:'The app is open, but nothing happens.',sparse:'One number changes on a full dashboard.',
+  full:'Every character and every color on the screen changes.',list:'Scroll through 10,000 items, one step at a time.','list-short':'Scroll through 100 items, one step at a time.',
+  'list-huge':'Scroll through 100,000 items, one step at a time.','list-unicode':'Scroll through 10,000 items with emoji and Asian characters.','list-burst':'2,000 key presses hit the list all at once.',
+  stream:'Text appears word by word, like an AI chat reply.','stream-unicode':'Text with emoji and Asian characters appears word by word.','stream-burst':'2,000 words arrive all at once.',
+  diff:'Scroll through a colored code diff, line by line.','resize-chat':'Resize the window, so a long chat has to wrap its text again.'};
+const FONT=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001001001001','111101111101111','111101111001111'];
+const num=v=>v===0?'0':v<1000?v.toPrecision(3):v.toLocaleString('en-US');
+const unit=u=>u==='bytes'?'B':u;
+
+function digits(n){
+  const s=String(n).padStart(2,' ');let out='';
+  [...s].forEach((d,i)=>{for(let k=0;k<15;k++)out+=`<rect x="${(i*4+k%3)*10}" y="${(k/3|0)*10}" width="9" height="9"${d!==' '&&FONT[d][k]==='1'?' class="on"':''}/>`});
+  return `<svg class="digits" viewBox="0 0 69 49" aria-hidden="true">${out}</svg>`;
+}
+function half(side,lib,m,max){
+  const d=m[lib], win=m.winner===lib?' class="win"':'';
+  return `<div class="half ${side} ${side==='l'?'r-c':'o-c'}" aria-hidden="true"><b${win} style="--w:${max?d.value/max:0}"></b>${max?`<u style="--lo:${d.low/max};--hi:${d.high/max}"></u>`:''}</div>`;
+}
+const val=(side,lib,m)=>`<div role="cell" class="val ${side}${m.winner===lib?' win':''}">${num(m[lib].value)}<small>${unit(m.unit)}</small></div>`;
+
+function show(tab){
+  hide();
+  const rows=tests.filter(t=>t.metrics[tab]), wins={ratatui:0,opentui:0,tie:0};
+  rows.forEach(t=>wins[t.metrics[tab].winner]++);
+  $('ask').textContent=TABS[tab][1];
+  $('score').innerHTML=[['ratatui','ratatui','r-c'],['opentui','OpenTUI<i>Rust</i>','o-c']].map(([id,name,c])=>
+    `<div class="${c}"><span>${name}</span><p>${digits(wins[id])}<span class="sr">${wins[id]} of ${rows.length}</span><small>wins</small></p></div>`).join('');
+  $('chart').innerHTML='<div class="row head" role="row"><span role="columnheader">Shorter is better, scaled per row</span><span role="columnheader">ratatui</span><span role="columnheader">OpenTUI<i>Rust</i></span></div>'+
+    rows.map(t=>{const m=t.metrics[tab], max=Math.max(m.ratatui.high,m.opentui.high), [n,tag]=NAMES[t.id];
+      return `<div class="row" role="row"><div role="rowheader" class="name" data-id="${t.id}">${n}${tag?`<i>${tag}</i>`:''}<button class="eye" aria-expanded="false" aria-label="What is ${n}${tag?' '+tag:''}?"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8Z"/><circle cx="8" cy="8" r="2"/></svg></button></div>${val('l','ratatui',m)}${half('l','ratatui',m,max)}${half('r','opentui',m,max)}${val('r','opentui',m)}</div>`}).join('');
+}
+/* One pop-up for all tests: hover, keyboard focus or tap. */
+const tip=$('tip'); let open=null, timer;
+function hide(){clearTimeout(timer);if(!open)return;const eye=open.querySelector('.eye');eye.setAttribute('aria-expanded','false');eye.removeAttribute('aria-describedby');open=null;tip.classList.remove('on')}
+function reveal(name){
+  clearTimeout(timer);if(open===name)return;hide();open=name;
+  const eye=name.querySelector('.eye'),[n,tag]=NAMES[name.dataset.id];
+  eye.setAttribute('aria-expanded','true');eye.setAttribute('aria-describedby','tip');
+  tip.innerHTML=`<strong>${n}${tag?' '+tag:''}</strong>${ABOUT[name.dataset.id]}`;
+  const e=eye.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,phone=innerWidth<=900;
+  let x=phone?16:e.right+6, y=phone?e.bottom+4:e.top+e.height/2-h/2;
+  if(phone&&y+h>innerHeight-12)y=e.top-h-4;
+  tip.style.left=Math.max(12,Math.min(x,innerWidth-w-12))+'px';tip.style.top=Math.max(12,Math.min(y,innerHeight-h-12))+'px';
+  tip.classList.add('on');
+}
+const later=()=>{timer=setTimeout(hide,120)};
+$('chart').addEventListener('pointerover',e=>{const n=e.target.closest('.name');if(e.pointerType==='mouse'&&n)reveal(n)});
+$('chart').addEventListener('pointerout',e=>{const n=e.target.closest('.name');if(e.pointerType==='mouse'&&n&&!n.contains(e.relatedTarget))later()});
+tip.onpointerenter=()=>clearTimeout(timer);tip.onpointerleave=e=>{if(e.pointerType==='mouse')later()};
+$('chart').addEventListener('focusin',e=>{if(e.target.matches('.eye:focus-visible'))reveal(e.target.closest('.name'))});
+$('chart').addEventListener('focusout',later);
+let touch=false;addEventListener('pointerdown',e=>{touch=e.pointerType!=='mouse'},true);
+document.addEventListener('click',e=>{const n=e.target.closest('.name');if(n){touch&&open===n?hide():reveal(n)}else if(!tip.contains(e.target))hide()});
+addEventListener('keydown',e=>{if(e.key==='Escape')hide()});addEventListener('resize',hide);
+
+const first=TABS[location.hash.slice(1)]?location.hash.slice(1):'speed';
+$('tabs').innerHTML='<legend class="sr">Measurement</legend>'+Object.entries(TABS).map(([id,[n]])=>`<label><input type="radio" name="tab" value="${id}"${id===first?' checked':''}>${n}</label>`).join('');
+$('tabs').onchange=e=>{show(e.target.value);history.replaceState(null,'','#'+e.target.value)};
+show(first);
+</script>
+</body>
+</html>
