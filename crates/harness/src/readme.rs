@@ -201,8 +201,8 @@ const LIGHT: Theme = Theme {
     text: "#191919",
     muted: "#666666",
     grid: "#dddddd",
-    ratatui: "#f47230",
-    opentui: "#257de0",
+    ratatui: "#d9500b",
+    opentui: "#0068d6",
 };
 const DARK: Theme = Theme {
     name: "dark",
@@ -210,8 +210,8 @@ const DARK: Theme = Theme {
     text: "#efefef",
     muted: "#9c9c9c",
     grid: "#3a3a3a",
-    ratatui: "#e76624",
-    opentui: "#338ced",
+    ratatui: "#ff7a33",
+    opentui: "#3d94ff",
 };
 
 const WIDTH: f64 = 840.0;
@@ -223,7 +223,12 @@ const ROW: f64 = 28.0;
 /// One row per test: a dot for the ratio, and a line for its 95% confidence interval. The scale is
 /// logarithmic, so that twice as fast and half as fast are equally far from the middle.
 fn chart(title: &str, word: &str, rows: &[Comparison], theme: &Theme) -> String {
-    let rows: Vec<_> = rows.iter().filter_map(|row| Some((row, row.ratio?))).collect();
+    // Turned around, so that ratatui is on the left, as in the tables and on the website.
+    let turn = |e: Estimate| Estimate {
+        value: 1.0 / e.value,
+        interval: e.interval.map(|(low, high)| (1.0 / high, 1.0 / low)),
+    };
+    let rows: Vec<_> = rows.iter().filter_map(|row| Some((row, turn(row.ratio?)))).collect();
     let ends = |(_, ratio): &(&Comparison, Estimate)| {
         let (low, high) = ratio.interval.unwrap_or((ratio.value, ratio.value));
         [low.min(ratio.value), high.max(ratio.value)]
@@ -245,8 +250,8 @@ fn chart(title: &str, word: &str, rows: &[Comparison], theme: &Theme) -> String 
     );
     let middle = x(1.0);
     for (anchor, at, name, color, text_at) in [
-        ("end", middle - 18.0, "OpenTUI", theme.opentui, middle - 30.0),
-        ("start", middle + 18.0, "ratatui", theme.ratatui, middle + 30.0),
+        ("end", middle - 18.0, "ratatui", theme.ratatui, middle - 30.0),
+        ("start", middle + 18.0, "OpenTUI", theme.opentui, middle + 30.0),
     ] {
         writeln!(out, "<circle cx=\"{at:.1}\" cy=\"48\" r=\"5\" fill=\"{color}\"/>").unwrap();
         writeln!(
