@@ -4,19 +4,24 @@ use std::io;
 use shared::ACCENT;
 use shared::dashboard::{COLUMNS, PANELS, ROWS, counter, lines, title};
 
+use crate::terminal::{self, Key, fg};
+
 pub fn run() -> io::Result<()> {
-    let (cols, rows) = crate::size()?;
-    crate::write(first_frame(cols / COLUMNS, rows / ROWS).as_bytes())?;
+    let (cols, rows) = terminal::size()?;
+    terminal::write(&first_frame(cols / COLUMNS, rows / ROWS))?;
     let mut count = 0;
-    crate::on_keys(|| {
+    terminal::on_keys(|key| {
+        if key != Key::Char(shared::KEY_STEP) {
+            return Ok(());
+        }
         count += 1;
         // The counter is the first value of the first panel, after the border and the label.
-        crate::write(format!("\x1b[2;10H{}", accent(&counter(count))).as_bytes())
+        terminal::write(&format!("\x1b[2;10H{}", accent(&counter(count))))
     })
 }
 
 fn accent(text: &str) -> String {
-    format!("\x1b[38;2;{};{};{}m{text}\x1b[39m", ACCENT.0, ACCENT.1, ACCENT.2)
+    format!("{}{text}{}", fg(Some(ACCENT)), fg(None))
 }
 
 fn first_frame(width: u16, height: u16) -> String {
