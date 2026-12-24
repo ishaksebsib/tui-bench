@@ -392,6 +392,7 @@ dependencies = [
 name = "entry-raw-ansi"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "shared",
 ]
 
@@ -546,6 +547,7 @@ version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
  "libc",
+ "mach2",
  "serde",
  "serde_json",
  "shared",
@@ -732,6 +734,12 @@ dependencies = [
  "nix 0.32.0",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "mach2"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "173eb56ebc9c6be115dcacdefc557bd5f7d3692ea44e98dcfc0bd257c6292ab9"
 
 [[package]]
 name = "memchr"

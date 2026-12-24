@@ -60,7 +60,7 @@ What a coding agent's interface needs. The numbers are starting values, and feas
 
 - **Colours:** one fixed palette. Plain text and backgrounds use the terminal's default colours, accents use the same 24-bit values in every entry. `COLORTERM=truecolor` is set and `NO_COLOR` is unset.
 - **Cursor** hidden. **Mouse and keyboard modes** stay at each library's default.
-- **W3:** each entry builds the dashboard from its library's normal widgets, not one hand-painted grid.
+- **W1 to W3** share one dashboard: 5 × 4 bordered panels with centred titles, up to 13 lines each. `crates/shared` defines its text, colours and exact screen. Each entry builds the dashboard from its library's normal widgets, not one hand-painted grid.
 - **W4:** a fixed character and colour pattern in which every cell changes each step, drawn with each library's documented custom-widget API.
 - **W5:** the selection stays centred, so once past the first half page every step scrolls the whole list. OpenTUI's `Select` always does this; ratatui matches it with `scroll_padding`. Measured steps start past that point. The list is built once and kept.
 - **W6:** greedy word wrap, no hyphenation, and no text ending in a newline, because the libraries show that last empty row differently. OpenTUI uses `Code` with `wrap`, `follow` and `append`. ratatui uses `textwrap` and passes visible rows to `Paragraph`, as a ratatui maintainer recommends for long text.
@@ -75,6 +75,7 @@ What a coding agent's interface needs. The numbers are starting values, and feas
 | CPU per update | user + system CPU time of the process ÷ updates | median |
 | Output | bytes read from the PTY per update | median |
 | Peak memory | peak resident memory of the process | median |
+| CPU, launch to exit | user + system CPU time of a whole `startup` run | median |
 | First frame | process spawn → first correct screen | median, p95 |
 | Input ready | process spawn → first key visibly handled | median, p95 |
 | Burst completion | first key of a burst written → correct final screen | median |
@@ -94,7 +95,7 @@ Results from the two tracks never share a table.
 1. The harness replays each entry's output through a terminal emulator core into a virtual screen.
 2. The screen must match the expected characters, colours and attributes for that step.
 3. A frame is complete when the **screen** is correct. Counting reads or looking for synchronized-output markers is not allowed: a large ratatui frame arrives in many writes without markers.
-4. Bytes are timestamped as they are read and parsed after the run, so parsing cost does not affect timing.
+4. A thread that does nothing else reads the output and timestamps it before it is parsed, so parsing cost does not affect timing.
 5. The harness answers terminal queries identically for every entry, using the emulator core. Unanswered, OpenTUI's default startup can wait up to 250 ms.
 6. Every run has a timeout. A frozen, crashed or wrong run is published as failed, never dropped or silently retried.
 
@@ -202,6 +203,6 @@ Known before writing this: one exploratory ratatui micro-benchmark (120×40) in 
 
 ## 16. Open decisions
 
-1. Which metrics need separate macOS and Linux code (CPU time, peak memory), and are their definitions close enough to share a name?
+1. CPU time and peak memory are read differently on macOS and Linux. The Linux code has not been run yet.
 2. Would OpenTUI's maintainers accept `Code` for wrapped plain text, and a fixed theme? A fixed theme skips the colour query at startup.
 3. Does [opentui#2331](https://github.com/anomalyco/opentui/issues/2331) occur on Linux at the default 60 FPS?
