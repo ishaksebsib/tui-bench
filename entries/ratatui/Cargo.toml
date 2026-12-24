@@ -8,3 +8,4 @@ publish.workspace = true
 shared.workspace = true
 crossterm = "=0.29.0"
 ratatui = "=0.30.2"
+textwrap = "=0.16.4"
