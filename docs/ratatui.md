@@ -238,6 +238,7 @@ fn render(&mut self, frame: &mut Frame) {
 - The official examples build the list inside every draw ([list.rs][ex-list], [todo-list][ex-todo]). That is fine for a handful of items; with 10,000 it means 10,000 conversions per frame.
 - Rendering a stored widget by reference is supported and documented: it "enables widget reuse without reconstruction" ([widgets.rs L209-L213][widgets-ref]). Use it when the items do not change.
 - Keep the `ListState` between frames. It holds the scroll offset.
+- **To keep the selection centred,** set the offset with `ListState::offset_mut()`. `scroll_padding` centres it on the way down, but at even heights it is one row off on the way up (found while building the benchmark).
 
 ### (e) Streamed text, word-wrapped, following the bottom
 

@@ -1,6 +1,6 @@
 # tui-bench specification
 
-Status: **draft 0.7**, 2026-12-24. No results exist yet. Rules and expectations are written before measuring on purpose.
+Status: **draft 1.0**, 2026-12-24. No official results exist yet.
 
 ## 1. Question
 
@@ -39,7 +39,7 @@ All entries build the same app from the same shared data. In the basic suite, ea
 
 ### Agent suite
 
-What a coding agent's interface needs. The numbers are starting values, and feasibility has not been checked yet.
+What a coding agent's interface needs. The numbers are starting values.
 
 | ID | Workload | What happens | Starting numbers |
 |---|---|---|---|
@@ -49,23 +49,24 @@ What a coding agent's interface needs. The numbers are starting values, and feas
 - The agent suite runs at 120×40 only, apart from the width change in W8.
 - No AI model is called. Every entry replays the same recorded messages.
 - Colours for code and diffs are computed in advance and shared, so the result measures rendering, not a Markdown parser or syntax highlighter. Built-in Markdown and highlighting may be compared later in a separate table.
+- Both entries avoid repeated work the way their library recommends for long transcripts. ratatui wraps finished messages once per width. OpenTUI uses its list layout mode, which does not lay out unchanged messages again.
 
 ### Sizes and text
 
 **Screen sizes:** 80×24, 120×40 (primary) and 200×60.
 **List lengths:** 10,000 (primary) everywhere; 100 and 100,000 at 120×40 only.
-**Text:** ASCII is primary. A Unicode set (CJK, emoji, combining marks) runs at 120×40 only and is reported separately.
+**Text:** ASCII is primary. A Unicode set (single CJK characters, emoji of one code point, combining accents) runs at 120×40 only and is reported separately.
 
 ### Shared app rules
 
 - **Colours:** one fixed palette. Plain text and backgrounds use the terminal's default colours, accents use the same 24-bit values in every entry. `COLORTERM=truecolor` is set and `NO_COLOR` is unset.
-- **Cursor** hidden. **Mouse and keyboard modes** stay at each library's default.
-- **W1 to W3** share one dashboard: 5 × 4 bordered panels with centred titles, up to 13 lines each. `crates/shared` defines its text, colours and exact screen. Each entry builds the dashboard from its library's normal widgets, not one hand-painted grid.
-- **W4:** a fixed character and colour pattern in which every cell changes each step, drawn with each library's documented custom-widget API.
-- **W5:** the selection stays centred, so once past the first half page every step scrolls the whole list. OpenTUI's `Select` always does this; ratatui matches it with `scroll_padding`. Measured steps start past that point. The list is built once and kept.
+- **Cursor** hidden, except in the chat (W8), where it stands at the start of the input box. **Mouse and keyboard modes** stay at each library's default.
+- **W1 to W3** share one dashboard: 5 × 4 bordered panels with centred titles, up to 13 lines each. `crates/shared` defines its text, colours and exact screen. Each entry builds the dashboard from its library's normal widgets, not one hand-painted grid. Panels hold only the rows that fit. A review on 2026-12-24 found that hidden rows cost OpenTUI 24% to 44% more instructions per update and ratatui 1% to 5%.
+- **W4:** a fixed pattern in which every cell gets a new character and a new colour each step, with colours in runs of four cells, drawn with each library's documented custom-widget API.
+- **W5:** the selection stays centred, so once past the first half page every step scrolls the whole list. OpenTUI's `Select` always does this. The ratatui entry sets the public offset of `ListState`, because `scroll_padding` is one row off when scrolling up at even heights. Measured steps start past that point. The list is built once and kept.
 - **W6:** greedy word wrap, no hyphenation, and no text ending in a newline, because the libraries show that last empty row differently. OpenTUI uses `Code` with `wrap`, `follow` and `append`. ratatui uses `textwrap` and passes visible rows to `Paragraph`, as a ratatui maintainer recommends for long text.
 
-**Feasibility check, 2026-12-24:** the W5 and W6 designs above drew identical text in both libraries at all three sizes, for 300 list steps and 1,500 stream steps per size. It used in-memory test backends and ASCII text, and did not compare colours, trailing spaces or the end of the list.
+**Feasibility check, 2026-12-24:** the W5 and W6 designs above drew identical text in both libraries at all three sizes, for 300 list steps and 1,500 stream steps per size. It used in-memory test backends and ASCII text, and did not compare colours, trailing spaces, scrolling up or the end of the list. The harness now checks all of these.
 
 ## 4. Metrics
 
@@ -75,7 +76,8 @@ What a coding agent's interface needs. The numbers are starting values, and feas
 | CPU per update | user + system CPU time of the process ÷ updates | median |
 | Instructions per update | CPU instructions of the process ÷ updates, where the system counts them (macOS) | median |
 | Output | bytes read from the PTY per update | median |
-| Peak memory | peak resident memory of the process | median |
+| Peak memory, private | the most memory that ever belonged to the process alone (macOS: physical footprint) | median |
+| Peak memory, resident | peak resident memory, which can include system pages shared with other programs | median |
 | CPU, launch to exit | user + system CPU time of a whole `startup` run | median |
 | First frame | process spawn → first correct screen | median, p95 |
 | Input ready | process spawn → first key visibly handled | median, p95 |
@@ -84,7 +86,9 @@ What a coding agent's interface needs. The numbers are starting values, and feas
 
 **Input ready** includes OpenTUI's 60 FPS cap: the key is sent right after the first frame, so its effect waits for the next frame slot. The trials showed about 20 ms for this. It counts, and the report names it.
 
-**CPU time depends on clock speed.** In paced mode the trial Mac ran every entry at about 1.6 GHz, because the load is light. That is realistic, but it varies. The report therefore shows the average clock speed, and instructions as a steadier second view. Instructions are not a replacement for time.
+**macOS wakes waiting programs late.** In a separate test on 2026-12-24, `select` with a timeout of 16 ms returned about 8 ms late, and shorter timeouts about 50% late. A library that waits for a frame slot pays for this, and one that draws at once does not. Linux may behave differently.
+
+**Latency and CPU time depend on clock speed.** In paced mode the trial Mac ran every entry at 1 to 1.7 GHz, because the load is light. That is realistic, but it varies: with one busy program in the background the same entries ran at about 4 GHz and responded five times faster. The report therefore shows the clock speed, warns when it differs between contestants, and adds instructions as a steadier second view. Instructions are not a replacement for time, because some take longer than others.
 
 Binary size and clean build time are listed separately as information, not performance.
 
@@ -102,7 +106,7 @@ Results from the two tracks never share a table.
 3. A frame is complete when the **screen** is correct. Counting reads or looking for synchronized-output markers is not allowed: a large ratatui frame arrives in many writes without markers.
 4. A thread that does nothing else reads the output and timestamps it before it is parsed, so parsing cost does not affect timing.
 5. The harness answers terminal queries identically for every entry, using the emulator core. Unanswered, OpenTUI's default startup can wait up to 250 ms.
-6. Every run has a timeout. A frozen, crashed or wrong run is published as failed, never dropped or silently retried.
+6. Every run has a timeout. A frozen, crashed or wrong run is published as failed, never dropped or silently retried. A table with failed launches says so and names no winner.
 
 ## 7. Environment
 
@@ -116,9 +120,9 @@ Results from the two tracks never share a table.
 
 **Before a run on Linux:** bare metal, `performance` governor, boost off, reserved cores. Any setting that was not possible is reported.
 
-**Noise check, every platform:** one entry is also run as if it were two contestants. If the harness finds a difference between them, the run is too noisy to publish.
+**Noise check, every platform:** each contestant is also run as if it were two. If the harness finds a difference between them, the run is too noisy to publish.
 
-Trials on 2026-12-24 (W3, 120×40): with 3 launches this check failed for latency p95 and p99. With 10 launches it passed for every metric.
+Trials on 2026-12-24 (W3, 120×40): with 3 launches this check failed for latency p95 and p99. With 10 launches it passed for every metric. After the correction for few launches, a check of both libraries on all workloads (3 launches, 220 runs) found no difference in any of 238 comparisons.
 
 ## 8. Build
 
@@ -133,15 +137,15 @@ Trials on 2026-12-24 (W3, 120×40): with 3 launches this check failed for latenc
 2. Each entry × workload runs in **10 fresh processes** at 120×40 and **5** at the other sizes. `startup` uses 100 and 50.
 3. Order is shuffled in blocks with a recorded seed, so slow drift hits every entry equally.
 4. Every raw sample is stored. Outliers are reported, not removed.
-5. Processes, not updates, are the independent samples when computing confidence intervals.
+5. Processes, not updates, are the independent samples when computing confidence intervals. Percentiles come from resampling whole processes 2,000 times. The interval is then widened with the t distribution, because resampling few processes understates how much they vary.
 
-**Paced mode** (W3 to W7, the main results). One key every 33 ms: 50 warm-up updates, then 300 measured. OpenTUI draws at most once per 16.7 ms by default and ratatui has no cap, so this spacing lets both draw every update without the cap entering the result. Every intermediate screen must appear.
+**Paced mode** (W3 to W7, the main results). One key every 33 ms: 50 warm-up updates, then 300 measured. OpenTUI draws at most once per 16.7 ms by default and ratatui has no cap, so this spacing lets both draw every update without the cap entering the result. Every intermediate screen must appear. When a screen is late, the next key waits for it, and the slow update is measured and counted as late.
 
-**Burst mode** (W5 and W6). 2,000 keys sent as fast as the PTY accepts them. Both entries may merge queued updates into fewer frames, and only the final screen is checked. The number of frames drawn is reported.
+**Burst mode** (W5 and W6). 2,000 keys sent as fast as the PTY accepts them. Both entries may merge queued updates into fewer frames, and only the final screen is checked. The time until that screen, the CPU cost and the bytes written are reported. OpenTUI merges by design. The ratatui entry first handles every key that is already waiting, then draws.
 
-**Resize mode** (W8). 10 warm-up resizes, then 100 measured, timed from the resize to the correct screen.
+**Resize mode** (W8). 10 warm-up resizes, then 100 measured, one every 250 ms, timed from the resize to the correct screen.
 
-**Tie rule:** two entries tie if the 95% confidence interval of their ratio includes 1, or if they differ by less than 5%.
+**Tie rule:** two entries tie if the 95% confidence interval of their ratio includes 1, or if they differ by less than 5%. For CPU while idle, differences up to 1 ms per 10 s are also a tie.
 
 Run counts are starting values. A pilot may raise them, but only before official results are produced.
 
@@ -177,7 +181,6 @@ Written 2026-12-24, before any measurement for this spec. These are guesses to b
 | W4 | no clear prediction | both must touch every cell |
 | W5 | similar CPU | both format only visible rows |
 | W6 | no clear prediction | OpenTUI wraps natively; the ratatui entry wraps in app code |
-| W7 and W8 | to be written before the first agent run | feasibility comes first |
 | Burst | OpenTUI draws fewer frames | it merges on a 60 FPS schedule; ratatui merges only what is already queued |
 
 Known before writing this: one exploratory ratatui micro-benchmark (120×40) in which changing 1 row or all 40 rows took similar time.
@@ -190,6 +193,7 @@ Known before writing this: one exploratory ratatui micro-benchmark (120×40) in 
 - Two libraries, chosen by the author, do not represent all Rust TUI libraries.
 - Latency stops at the PTY. What a person sees also depends on their terminal and display.
 - Synthetic apps are simpler than real ones.
+- The `raw-ansi` baseline is simple, not optimal. A library can beat it where clever work pays off.
 
 ## 15. Publication checklist
 
@@ -198,8 +202,8 @@ Known before writing this: one exploratory ratatui micro-benchmark (120×40) in 
 | Question | Today | Still needed |
 |---|---|---|
 | Can I say in one sentence what question this answers? | **Yes** | See section 1 |
-| Does every contestant do the same, verified work? | **Partly** | Text matches for W5 and W6. Check W1 to W4, the agent suite, colours and Unicode in the harness |
-| Can a stranger reproduce it with one command? | **No** | Harness, pinned native library in the Nix flake, one run command |
+| Does every contestant do the same, verified work? | **Partly** | The harness checks every workload in a real terminal emulator. Maintainers have not confirmed that the code is normal use |
+| Can a stranger reproduce it with one command? | **Yes, on macOS** | `cargo tui-bench run`. Linux is untested |
 | Are raw data, versions and hardware public? | **Designed** | Versions are pinned; no results yet |
 | Is variation shown, not just one number? | **Designed** | Section 9, implemented in the report |
 | Are results that hurt my favourite included? | **Designed** | Rule 10.6, applied at publication |
@@ -212,4 +216,5 @@ Known before writing this: one exploratory ratatui micro-benchmark (120×40) in 
 
 1. CPU time and peak memory are read differently on macOS and Linux. The Linux code has not been run yet.
 2. Would OpenTUI's maintainers accept `Code` for wrapped plain text, and a fixed theme? A fixed theme skips the colour query at startup.
-3. Does [opentui#2331](https://github.com/anomalyco/opentui/issues/2331) occur on Linux at the default 60 FPS?
+3. In the W6 burst, each word reaches OpenTUI's text view as its own `append`, while the ratatui entry wraps all waiting words at once. Is there a better way that OpenTUI's maintainers would recommend?
+4. Does [opentui#2331](https://github.com/anomalyco/opentui/issues/2331) occur on Linux at the default 60 FPS?

@@ -255,7 +255,10 @@ let proxy = app.proxy(); // a producer thread calls proxy.send(chunk)
 
 Despite its name, `Code` is the read-only text view for [logs and command output][code]. Without a `filetype` it does no highlighting. `append` adds only the new text. Wrapping is off by default, so set it.
 
+- **For a conversation of many messages,** use a sticky `ScrollBox` with `layout_mode(LayoutMode::List)` and one widget per message. The library documents that mode for long scrolling content: a growing message does not lay out the others again.
 - For Markdown, use `Markdown::new(app).streaming(true)` with `append`, inside a `ScrollBox` with `.sticky(true)`. This also ran.
+- If the text is already long at the start, call `log.perform(ScrollAction::Bottom)` once. Setting `wrap` before the first layout cancels `follow` in 0.9.19 (found while building the benchmark).
+- Word wrap also breaks between Chinese, Japanese and Korean characters, as Unicode allows.
 - Do not call `Text::set_text` with the whole transcript on every chunk.
 - The proxy queue holds 4,096 tasks, then `send` returns `Full`. Handle that instead of dropping text silently.
 
