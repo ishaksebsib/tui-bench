@@ -1,0 +1,7 @@
+# Used when the Nix shell has not already set OPENTUI_LIB_DIR.
+# Run scripts/fetch-opentui.sh once to fill this folder.
+[env]
+OPENTUI_LIB_DIR = { value = "vendor/opentui-native", relative = true }
+
+[alias]
+tui-bench = "run --release --quiet --package harness --"

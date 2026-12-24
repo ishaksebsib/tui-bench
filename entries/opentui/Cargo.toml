@@ -1,0 +1,9 @@
+[package]
+name = "entry-opentui"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+shared.workspace = true
+opentui = "=0.9.19"
