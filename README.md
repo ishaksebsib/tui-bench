@@ -5,12 +5,16 @@ How fast are Rust's terminal UI libraries? This benchmark builds the same apps w
 ## Results
 
 <!-- begin:status -->
-**Early trial, not an official result:** only a few launches per test. Measured on Apple M4 Pro, macOS 27.2.1, in a 120×40 terminal. Lower is better.
+Measured on Apple M4 Pro, macOS 27.2.1, in a 120×40 terminal. Lower is better.
 <!-- end:status -->
+
+The maintainers of ratatui and OpenTUI have not reviewed the entries yet, so results may still change.
 
 <!-- begin:count -->
 Of 13 speed tests, OpenTUI was faster in **10** and ratatui in **3**.
 <!-- end:count -->
+
+The winners were the same in a small (80×24) and a large (200×60) terminal, where the main tests also ran.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/speed-dark.svg">
@@ -27,19 +31,19 @@ Of 13 speed tests, OpenTUI was faster in **10** and ratatui in **3**.
 <!-- begin:speed -->
 | Test | ratatui | OpenTUI | Faster |
 |---|--:|--:|---|
-| Startup | **10.7 ms** | 16.3 ms | ratatui, 1.5× |
-| One number changes | 0.732 ms | **0.246 ms** | OpenTUI, 3.0× |
-| Every cell changes | 1.90 ms | **1.64 ms** | OpenTUI, 1.2× |
-| List, 10,000 items | 0.720 ms | **0.478 ms** | OpenTUI, 1.5× |
-| List, 100 items | 0.719 ms | **0.484 ms** | OpenTUI, 1.5× |
-| List, 100,000 items | 0.718 ms | **0.474 ms** | OpenTUI, 1.5× |
-| List with emoji and CJK | 0.734 ms | **0.616 ms** | OpenTUI, 1.2× |
-| List, 2,000 keys at once | **2.08 ms** | 22.3 ms | ratatui, 11× |
-| Streaming text | 0.607 ms | **0.361 ms** | OpenTUI, 1.7× |
-| Streaming emoji and CJK | 0.744 ms | **0.455 ms** | OpenTUI, 1.6× |
-| Streaming, 2,000 words at once | **3.38 ms** | 39.2 ms | ratatui, 12× |
-| Code diff | 0.828 ms | **0.560 ms** | OpenTUI, 1.5× |
-| Resize a long chat | 6.51 ms | **4.13 ms** | OpenTUI, 1.6× |
+| Startup | **8.92 ms** | 14.3 ms | ratatui, 1.6× |
+| One number changes | 0.724 ms | **0.257 ms** | OpenTUI, 2.8× |
+| Every cell changes | 1.90 ms | **1.65 ms** | OpenTUI, 1.2× |
+| List, 10,000 items | 0.731 ms | **0.485 ms** | OpenTUI, 1.5× |
+| List, 100 items | 0.722 ms | **0.484 ms** | OpenTUI, 1.5× |
+| List, 100,000 items | 0.729 ms | **0.488 ms** | OpenTUI, 1.5× |
+| List with emoji and CJK | 0.731 ms | **0.611 ms** | OpenTUI, 1.2× |
+| List, 2,000 keys at once | **2.05 ms** | 24.1 ms | ratatui, 12× |
+| Streaming text | 0.609 ms | **0.357 ms** | OpenTUI, 1.7× |
+| Streaming emoji and CJK | 0.748 ms | **0.465 ms** | OpenTUI, 1.6× |
+| Streaming, 2,000 words at once | **3.39 ms** | 39.5 ms | ratatui, 12× |
+| Code diff | 0.822 ms | **0.564 ms** | OpenTUI, 1.5× |
+| Resize a long chat | 6.53 ms | **4.09 ms** | OpenTUI, 1.6× |
 <!-- end:speed -->
 
 Median time from a key press to the finished screen. Startup is the time to the first screen, and the "at once" tests are the time to the last one.
@@ -78,7 +82,7 @@ Is an entry not how you would write it? Maintainers and users of both libraries 
 
 - [SPEC.md](SPEC.md): the question, workloads, fairness rules and statistics
 - [docs/ratatui.md](docs/ratatui.md) and [docs/opentui.md](docs/opentui.md): how each library works and is meant to be used
-- [results](results): raw data of earlier runs
+- [results](results): raw data of every published run
 
 The author has no affiliation with either library.
 

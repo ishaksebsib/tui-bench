@@ -204,9 +204,9 @@ Known before writing this: one exploratory ratatui micro-benchmark (120×40) in 
 | Can I say in one sentence what question this answers? | **Yes** | See section 1 |
 | Does every contestant do the same, verified work? | **Partly** | The harness checks every workload in a real terminal emulator. Maintainers have not confirmed that the code is normal use |
 | Can a stranger reproduce it with one command? | **Yes, on macOS** | `cargo tui-bench run`. Linux is untested |
-| Are raw data, versions and hardware public? | **Designed** | Versions are pinned; no results yet |
-| Is variation shown, not just one number? | **Designed** | Section 9, implemented in the report |
-| Are results that hurt my favourite included? | **Designed** | Rule 10.6, applied at publication |
+| Are raw data, versions and hardware public? | **Yes** | See [results](results/README.md) |
+| Is variation shown, not just one number? | **Yes** | 95% intervals in every table |
+| Are results that hurt my favourite included? | **Yes** | The report shows every test and metric |
 | Did contestants get a chance to object? | **No** | Ask both maintainer teams to review their entry |
 | Are the limitations easy to find? | **Yes** | See section 14; repeat them on the results page |
 
