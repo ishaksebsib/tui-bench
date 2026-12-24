@@ -1,11 +1,13 @@
 //! Writes the charts and tables of README.md and BENCHMARKS.md from a results file, so that no
 //! number is copied by hand. The text around them is written by people.
 
+use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::path::Path;
 
 use crate::report::{Comparison, Results, compare, number, show};
 use crate::stats::Verdict;
+use crate::workload::Workload;
 
 const SPEED: [&str; 3] = ["latency p50", "first frame, median", "time until"];
 const SLOW: [&str; 2] = ["latency p95", "first frame, p95"];
@@ -31,6 +33,7 @@ pub fn update(root: &Path, results: &Results, size: (u16, u16), source: &str) ->
         ("count", count(&speed)),
         ("speed", table(&speed, "Faster", false)),
         ("speed-detail", table(&speed, "Faster", true)),
+        ("sizes", sizes(results)),
         ("slow", table(&get(&SLOW), "Faster", true)),
         ("cpu", table(&get(&["CPU"]), "Less CPU", true)),
         ("memory", table(&memory, "Less memory", true)),
@@ -90,6 +93,28 @@ fn table(rows: &[Comparison], heading: &str, intervals: bool) -> String {
     out
 }
 
+/// Whether the winners stay the same in smaller and larger terminals.
+fn sizes(results: &Results) -> String {
+    let sizes: BTreeSet<(u16, u16)> = results.runs.iter().map(|run| (run.cols, run.rows)).collect();
+    if sizes.len() < 2 {
+        return "This run used only one terminal size.".into();
+    }
+    let columns: Vec<_> = sizes.iter().map(|&size| compare(results, size, &SPEED)).collect();
+    let mut out = "| Test".to_owned();
+    for (cols, rows) in &sizes {
+        write!(out, " | {cols}×{rows}").unwrap();
+    }
+    writeln!(out, " |\n|---{}|", "|---".repeat(sizes.len())).unwrap();
+    for workload in Workload::ALL {
+        let cells: Vec<_> =
+            columns.iter().filter_map(|rows| rows.iter().find(|row| row.workload == workload)).map(winner).collect();
+        if cells.len() == sizes.len() {
+            writeln!(out, "| {} | {} |", workload.label(), cells.join(" | ")).unwrap();
+        }
+    }
+    out
+}
+
 fn winner(row: &Comparison) -> String {
     let name = match row.verdict {
         Verdict::FirstLower => "OpenTUI",
@@ -118,7 +143,7 @@ fn setup(results: &Results, (cols, rows): (u16, u16), source: &str) -> String {
         ("System", format!("{}, {}", m.os, m.rustc)),
         ("Build", m.build.clone()),
         ("OpenTUI native library", format!("official prebuilt release, {}", m.opentui_native)),
-        ("Terminal", format!("{cols}×{rows}, emulated by Alacritty's core")),
+        ("Terminal", format!("{cols}×{rows} unless a table says otherwise, emulated by Alacritty's core")),
         ("Launches", format!("{} in total, {failed} failed ({} mode)", results.runs.len(), results.mode)),
         ("Benchmark", format!("spec {}, commit {}{changes}, seed {}", results.spec, m.commit, results.seed)),
         ("Raw data", format!("[{source}]({source})")),
