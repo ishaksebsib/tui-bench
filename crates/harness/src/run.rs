@@ -64,6 +64,10 @@ pub struct Sample {
     /// One value per measured update, in order.
     pub latency_ms: Vec<f64>,
     pub cpu_per_update_us: Option<f64>,
+    /// Steadier than time, because it does not depend on the clock speed. macOS only.
+    pub instructions_per_update_k: Option<f64>,
+    /// Average clock speed while the process ran. Explains differences in time. macOS only.
+    pub clock_ghz: Option<f64>,
     pub bytes_per_update: Option<f64>,
     pub idle_cpu_ms: Option<f64>,
     pub idle_bytes: Option<f64>,
@@ -117,9 +121,9 @@ impl Session {
             }
             Workload::Idle => {
                 self.pump_until(Instant::now() + Duration::from_millis(pace.idle_wait_ms))?;
-                let (cpu, bytes) = (self.cpu()?, self.bytes);
+                let (before, bytes) = (self.usage()?, self.bytes);
                 self.pump_until(Instant::now() + Duration::from_millis(pace.idle_ms))?;
-                sample.idle_cpu_ms = Some(ms(self.cpu()? - cpu));
+                sample.idle_cpu_ms = Some(ms(self.usage()?.cpu - before.cpu));
                 sample.idle_bytes = Some((self.bytes - bytes) as f64);
                 self.still_shows(0)?;
             }
@@ -134,10 +138,10 @@ impl Session {
         self.still_shows(0)?;
         let interval = Duration::from_millis(pace.interval_ms);
         let begin = Instant::now();
-        let (mut cpu, mut bytes) = (Duration::ZERO, 0);
+        let (mut before, mut bytes) = (self.usage()?, self.bytes);
         for step in 0..pace.warmup + pace.measured {
             if step == pace.warmup {
-                (cpu, bytes) = (self.cpu()?, self.bytes);
+                (before, bytes) = (self.usage()?, self.bytes);
             }
             let expected = self.expected(u64::from(step) + 1);
             let pressed = self.press(KEY_STEP)?;
@@ -153,7 +157,13 @@ impl Session {
             self.pump_until(due)?;
         }
         let updates = f64::from(pace.measured);
-        sample.cpu_per_update_us = Some((self.cpu()? - cpu).as_secs_f64() * 1e6 / updates);
+        let after = self.usage()?;
+        let cpu = (after.cpu - before.cpu).as_secs_f64();
+        sample.cpu_per_update_us = Some(cpu * 1e6 / updates);
+        if let (Some(before), Some(after)) = (before.counters, after.counters) {
+            sample.instructions_per_update_k = Some((after.0 - before.0) as f64 / 1e3 / updates);
+            sample.clock_ghz = Some((after.1 - before.1) as f64 / cpu / 1e9);
+        }
         sample.bytes_per_update = Some((self.bytes - bytes) as f64 / updates);
         self.still_shows(u64::from(pace.warmup + pace.measured))
     }
@@ -186,8 +196,8 @@ impl Session {
         self.pty.write(key.to_string().as_bytes()).map_err(|error| format!("could not send a key: {error}"))
     }
 
-    fn cpu(&self) -> Outcome<Duration> {
-        sys::cpu_time(self.pty.pid).map_err(|error| format!("could not read CPU time: {error}"))
+    fn usage(&self) -> Outcome<sys::Usage> {
+        sys::usage(self.pty.pid).map_err(|error| format!("could not read CPU time: {error}"))
     }
 
     fn still_shows(&self, count: u64) -> Outcome<()> {

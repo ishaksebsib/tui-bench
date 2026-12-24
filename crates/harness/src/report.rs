@@ -58,6 +58,7 @@ fn metrics(workload: Workload) -> Vec<Metric> {
             metric("latency p95", "ms", 95.0, |s| s.latency_ms.clone()),
             metric("latency p99", "ms", 99.0, |s| s.latency_ms.clone()),
             metric("CPU per update", "µs", 50.0, |s| s.cpu_per_update_us.into_iter().collect()),
+            metric("instructions per update", "thousand", 50.0, |s| s.instructions_per_update_k.into_iter().collect()),
             metric("output per update", "bytes", 50.0, |s| s.bytes_per_update.into_iter().collect()),
             metric("peak memory", "MB", 50.0, |s| s.peak_rss_mb.into_iter().collect()),
         ],
@@ -84,6 +85,10 @@ pub fn markdown(results: &Results) -> String {
     writeln!(out, "- **Spec:** {}, commit {}{changes}, seed {}", results.spec, m.commit, results.seed).unwrap();
     for warning in &results.warnings {
         writeln!(out, "- **Warning:** {warning}").unwrap();
+    }
+    if results.runs.iter().any(|run| run.workload == Workload::Startup) {
+        writeln!(out, "- **Note:** input ready includes a wait for the next frame slot in OpenTUI (60 FPS cap).")
+            .unwrap();
     }
     if results.mode != "full" {
         writeln!(out, "\n**This is a trial, not an official result.** It has too few runs to publish.").unwrap();
@@ -141,7 +146,7 @@ fn table(out: &mut String, results: &Results, names: &[&str], workload: Workload
         write!(out, "| {} ({}) |", metric.name, metric.unit).unwrap();
         for name in names {
             let groups = groups(name);
-            let text = if groups.is_empty() { "failed".into() } else { show(&estimate(&groups, metric.p)) };
+            let text = if groups.is_empty() { "–".into() } else { show(&estimate(&groups, metric.p)) };
             write!(out, " {text} |").unwrap();
         }
         if let Some((a, b)) = pair {
@@ -160,6 +165,21 @@ fn table(out: &mut String, results: &Results, names: &[&str], workload: Workload
             }
         }
         writeln!(out).unwrap();
+    }
+    clock_speeds(out, results, names, workload, size);
+}
+
+/// Explains differences in time: the system may run one entry at a lower clock speed.
+fn clock_speeds(out: &mut String, results: &Results, names: &[&str], workload: Workload, size: (u16, u16)) {
+    let speeds = names.iter().filter_map(|name| {
+        let runs =
+            results.runs.iter().filter(|r| r.entry == *name && r.workload == workload && (r.cols, r.rows) == size);
+        let groups: Groups = runs.filter_map(|run| run.sample.clock_ghz).map(|ghz| vec![ghz]).collect();
+        (!groups.is_empty()).then(|| format!("{name} {}", show(&estimate(&groups, 50.0))))
+    });
+    let speeds: Vec<String> = speeds.collect();
+    if !speeds.is_empty() {
+        writeln!(out, "\nAverage clock speed in GHz: {}.", speeds.join(", ")).unwrap();
     }
 }
 

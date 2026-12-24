@@ -3,9 +3,17 @@
 use std::io;
 use std::time::Duration;
 
-/// User plus system CPU time used so far by a running process, all threads included.
+/// What a running process has used so far, all threads included.
+#[derive(Clone, Copy, Debug)]
+pub struct Usage {
+    /// User plus system time.
+    pub cpu: Duration,
+    /// Instructions and cycles, where the system counts them per process without special rights.
+    pub counters: Option<(u64, u64)>,
+}
+
 #[cfg(target_os = "macos")]
-pub fn cpu_time(pid: libc::pid_t) -> io::Result<Duration> {
+pub fn usage(pid: libc::pid_t) -> io::Result<Usage> {
     let mut info = std::mem::MaybeUninit::<libc::rusage_info_v4>::zeroed();
     let mut timebase = mach2::mach_time::mach_timebase_info { numer: 0, denom: 0 };
     // SAFETY: the buffer has the type that this flavour fills in, and timebase is a valid pointer.
@@ -19,12 +27,11 @@ pub fn cpu_time(pid: libc::pid_t) -> io::Result<Duration> {
     // These fields count Mach ticks, not nanoseconds. On Apple silicon one tick is 41.67 ns.
     let ticks = u128::from(info.ri_user_time + info.ri_system_time);
     let nanos = ticks * u128::from(timebase.numer) / u128::from(timebase.denom);
-    Ok(Duration::from_nanos(nanos as u64))
+    Ok(Usage { cpu: Duration::from_nanos(nanos as u64), counters: Some((info.ri_instructions, info.ri_cycles)) })
 }
 
-/// User plus system CPU time used so far by a running process, all threads included.
 #[cfg(target_os = "linux")]
-pub fn cpu_time(pid: libc::pid_t) -> io::Result<Duration> {
+pub fn usage(pid: libc::pid_t) -> io::Result<Usage> {
     // The first number in schedstat is time on the CPU in nanoseconds. /proc/<pid>/stat only
     // counts in steps of 10 ms. Threads that already ended are missing here.
     let mut nanos = 0;
@@ -32,7 +39,7 @@ pub fn cpu_time(pid: libc::pid_t) -> io::Result<Duration> {
         let text = std::fs::read_to_string(task?.path().join("schedstat"))?;
         nanos += text.split(' ').next().and_then(|n| n.parse::<u64>().ok()).ok_or(io::ErrorKind::InvalidData)?;
     }
-    Ok(Duration::from_nanos(nanos))
+    Ok(Usage { cpu: Duration::from_nanos(nanos), counters: None })
 }
 
 pub struct Exit {
@@ -83,7 +90,7 @@ mod tests {
         command.args(["-c", "i=0; while [ $i -lt 3000000 ]; do i=$((i+1)); done"]);
         let pid = command.spawn().unwrap().id() as libc::pid_t;
         std::thread::sleep(Duration::from_millis(400));
-        let live = cpu_time(pid).unwrap();
+        let live = usage(pid).unwrap().cpu;
         kill(pid);
         let total = loop {
             if let Some(exit) = try_wait(pid).unwrap() {

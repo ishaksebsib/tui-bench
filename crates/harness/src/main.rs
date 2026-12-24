@@ -18,7 +18,7 @@ use report::{BASELINE, Results, Run};
 use run::{Pace, Workload, measure};
 use stats::Rng;
 
-const SPEC: &str = "draft 0.6";
+const SPEC: &str = "draft 0.7";
 const ENTRIES: [&str; 3] = [BASELINE, "ratatui", "opentui"];
 const SIZES: [(u16, u16); 3] = [(80, 24), (120, 40), (200, 60)];
 const PRIMARY: (u16, u16) = (120, 40);
@@ -34,6 +34,8 @@ usage: cargo tui-bench <command>
       --quick           a short trial at 120x40
       --only <names>    only these workloads: startup, idle, sparse (comma separated)
       --noise-check     run one entry twice under two names; a difference means too much noise
+      --launches <n>    launches per combination, instead of the defaults
+      --interval <ms>   time between keys, instead of 33 (to investigate, not to publish)
       --seed <number>   repeat the order of an earlier run
       --out <folder>    where to write results.json and report.md
   report <results.json> print the report of an earlier run";
@@ -62,6 +64,8 @@ struct Options {
     quick: bool,
     noise_check: bool,
     only: Vec<Workload>,
+    launches: Option<usize>,
+    interval_ms: Option<u64>,
     seed: u64,
     out: Option<PathBuf>,
 }
@@ -72,6 +76,8 @@ impl Options {
             quick: false,
             noise_check: false,
             only: Workload::ALL.to_vec(),
+            launches: None,
+            interval_ms: None,
             seed: now_unix() % 1_000_000,
             out: None,
         };
@@ -80,6 +86,8 @@ impl Options {
             match arg.as_str() {
                 "--quick" => options.quick = true,
                 "--noise-check" => options.noise_check = true,
+                "--launches" => options.launches = Some(value()?.parse()?),
+                "--interval" => options.interval_ms = Some(value()?.parse()?),
                 "--seed" => options.seed = value()?.parse()?,
                 "--out" => options.out = Some(value()?.into()),
                 "--only" => {
@@ -170,7 +178,12 @@ fn run(options: Options) -> Result<()> {
         let again = ("ratatui-again".to_owned(), programs[0].1.clone());
         programs.push(again);
     }
-    let pace = if options.quick { QUICK } else { FULL };
+    let mut pace = if options.quick { QUICK } else { FULL };
+    pace.interval_ms = options.interval_ms.unwrap_or(pace.interval_ms);
+    let launches = |workload, size| match launches(workload, size, options.quick) {
+        0 => 0,
+        default => options.launches.unwrap_or(default),
+    };
     let warnings = machine::warnings();
     warnings.iter().for_each(|warning| eprintln!("warning: {warning}"));
 
@@ -181,14 +194,14 @@ fn run(options: Options) -> Result<()> {
 
     let mut rng = Rng(options.seed);
     let mut jobs: Vec<Job> = Vec::new();
-    let most = options.only.iter().map(|&w| launches(w, PRIMARY, options.quick)).max().unwrap_or(0);
+    let most = options.only.iter().map(|&w| launches(w, PRIMARY)).max().unwrap_or(0);
     // Each round holds every remaining combination once, in random order, so that slow changes in
     // the machine's speed hit all entries alike.
     for round in 0..most {
         let start = jobs.len();
         for &workload in &options.only {
             for size in SIZES {
-                if round < launches(workload, size, options.quick) {
+                if round < launches(workload, size) {
                     jobs.extend(programs.iter().map(|(entry, program)| Job { entry, program, workload, size }));
                 }
             }
@@ -201,6 +214,7 @@ fn run(options: Options) -> Result<()> {
         started_unix: now_unix(),
         mode: match (options.noise_check, options.quick) {
             (true, _) => "noise check".to_owned(),
+            _ if options.launches.is_some() || options.interval_ms.is_some() => "custom".to_owned(),
             (_, true) => "quick".to_owned(),
             _ => "full".to_owned(),
         },

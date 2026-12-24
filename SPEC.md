@@ -1,6 +1,6 @@
 # tui-bench specification
 
-Status: **draft 0.6**, 2026-12-24. No results exist yet. Rules and expectations are written before measuring on purpose.
+Status: **draft 0.7**, 2026-12-24. No results exist yet. Rules and expectations are written before measuring on purpose.
 
 ## 1. Question
 
@@ -73,6 +73,7 @@ What a coding agent's interface needs. The numbers are starting values, and feas
 |---|---|---|
 | Input latency | key written to the PTY → last byte of the first correct frame read | p50, p95, p99 |
 | CPU per update | user + system CPU time of the process ÷ updates | median |
+| Instructions per update | CPU instructions of the process ÷ updates, where the system counts them (macOS) | median |
 | Output | bytes read from the PTY per update | median |
 | Peak memory | peak resident memory of the process | median |
 | CPU, launch to exit | user + system CPU time of a whole `startup` run | median |
@@ -80,6 +81,10 @@ What a coding agent's interface needs. The numbers are starting values, and feas
 | Input ready | process spawn → first key visibly handled | median, p95 |
 | Burst completion | first key of a burst written → correct final screen | median |
 | Idle CPU and output | CPU time and bytes over 10 s with no input, starting 6 s after launch | median |
+
+**Input ready** includes OpenTUI's 60 FPS cap: the key is sent right after the first frame, so its effect waits for the next frame slot. The trials showed about 20 ms for this. It counts, and the report names it.
+
+**CPU time depends on clock speed.** In paced mode the trial Mac ran every entry at about 1.6 GHz, because the load is light. That is realistic, but it varies. The report therefore shows the average clock speed, and instructions as a steadier second view. Instructions are not a replacement for time.
 
 Binary size and clean build time are listed separately as information, not performance.
 
@@ -112,6 +117,8 @@ Results from the two tracks never share a table.
 **Before a run on Linux:** bare metal, `performance` governor, boost off, reserved cores. Any setting that was not possible is reported.
 
 **Noise check, every platform:** one entry is also run as if it were two contestants. If the harness finds a difference between them, the run is too noisy to publish.
+
+Trials on 2026-12-24 (W3, 120×40): with 3 launches this check failed for latency p95 and p99. With 10 launches it passed for every metric.
 
 ## 8. Build
 
