@@ -127,7 +127,7 @@ const $=id=>document.getElementById(id), tests=JSON.parse($('data').textContent)
 const TABS={speed:['Speed','is faster?'],cpu:['CPU','needs less CPU?'],memory:['Memory','needs less memory?'],output:['Output','sends less output?']};
 const NAMES={startup:['Startup'],idle:['Idle'],sparse:['Small update'],full:['Full redraw'],list:['List','10k'],'list-short':['List','100'],'list-huge':['List','100k'],
   'list-unicode':['List','emoji'],'list-burst':['List','burst'],stream:['Stream'],'stream-unicode':['Stream','emoji'],'stream-burst':['Stream','burst'],diff:['Code diff'],'resize-chat':['Resize']};
-const ABOUT={speed:'How long you wait until the new screen is finished.',cpu:'How long the processor works. Less work saves battery.',
+const ABOUT={speed:'How long you wait until the new screen is finished.',cpu:'How long the processor works.',
   memory:'The most memory the app uses at any moment.',output:'How much data the app sends to the terminal. Matters most over SSH.',
   startup:'Launch the app and wait for its first screen.',idle:'The app is open, but nothing happens.',sparse:'One number changes on a full dashboard.',
   full:'Every character and every color on the screen changes.',list:'Scroll through 10,000 items, one step at a time.','list-short':'Scroll through 100 items, one step at a time.',
