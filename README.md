@@ -1,14 +1,14 @@
 # tui-bench
 
-A benchmark of Rust terminal UI libraries: [ratatui](https://ratatui.rs) against [OpenTUI](https://opentui.com/docs/bindings/rust/). Both build the same apps, and every screen is checked cell by cell.
+A benchmark of Rust terminal UI libraries: [ratatui](https://ratatui.rs) against [OpenTUI for Rust](https://opentui.com/docs/bindings/rust/). Both build the same apps, and every screen is checked cell by cell.
 
 <!-- begin:count -->
-Of 13 speed tests, OpenTUI was faster in **10** and ratatui in **3**.
+Of 13 speed tests, OpenTUI for Rust was faster in **10** and ratatui in **3**.
 <!-- end:count -->
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/speed-dark.svg">
-  <img alt="Chart of the time OpenTUI needs compared with ratatui, one row per test. The full report has the same data as a table." src="docs/charts/speed-light.svg">
+  <img alt="Chart of the time OpenTUI for Rust needs compared with ratatui, one row per test. The full report has the same data as a table." src="docs/charts/speed-light.svg">
 </picture>
 
 - **OpenTUI** responds faster when the screen changes step by step.

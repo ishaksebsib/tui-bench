@@ -1,12 +1,12 @@
 # Benchmark report
 
-**Question:** for the same terminal UI at the same size, how much time, CPU, memory and output do ratatui and OpenTUI need?
+**Question:** for the same terminal UI at the same size, how much time, CPU, memory and output do ratatui and OpenTUI for Rust need? Below, "OpenTUI" always means its Rust version.
 
 <!-- begin:status -->
 Measured on Apple M4 Pro, macOS 27.2.1, in a 120×40 terminal.
 <!-- end:status -->
 
-Lower is better in every table. The maintainers of ratatui and OpenTUI have not reviewed the entries yet, so results may still change.
+Lower is better in every table. The maintainers of ratatui and OpenTUI for Rust have not reviewed the entries yet, so results may still change.
 
 - [Summary](#summary)
 - [Setup](#setup)
@@ -20,7 +20,7 @@ Lower is better in every table. The maintainers of ratatui and OpenTUI have not 
 ## Summary
 
 <!-- begin:count -->
-Of 13 speed tests, OpenTUI was faster in **10** and ratatui in **3**.
+Of 13 speed tests, OpenTUI for Rust was faster in **10** and ratatui in **3**.
 <!-- end:count -->
 
 | If your app mostly… | Look at | Ahead in this run |
@@ -38,7 +38,7 @@ Most differences in speed are below one millisecond. A screen that refreshes 60 
 <!-- begin:setup -->
 | | |
 |---|---|
-| Libraries | ratatui 0.30.2 with crossterm 0.29.0, OpenTUI 0.9.19 |
+| Libraries | ratatui 0.30.2 with crossterm 0.29.0, OpenTUI for Rust 0.9.19 |
 | Machine | Apple M4 Pro (Mac16,7), 14 cores, 48 GB |
 | System | macOS 27.2.1, rustc 1.100.1 (20ddd0171 2026-11-25) |
 | Build | opt-level 3, fat LTO, 1 codegen unit, default CPU, system allocator, default features |
@@ -67,7 +67,7 @@ Most differences in speed are below one millisecond. A screen that refreshes 60 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/speed-dark.svg">
-  <img alt="Chart of the time OpenTUI needs compared with ratatui, one row per test. The table below has the same data." src="docs/charts/speed-light.svg">
+  <img alt="Chart of the time OpenTUI for Rust needs compared with ratatui, one row per test. The table below has the same data." src="docs/charts/speed-light.svg">
 </picture>
 
 Median time from the key press to the last byte of the finished screen. Startup is the time from launch to the first screen. Brackets hold the 95% confidence interval.
@@ -149,7 +149,7 @@ Per update, or per key in the "at once" tests. For startup, it is the whole run 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/memory-dark.svg">
-  <img alt="Chart of OpenTUI's peak memory compared with ratatui's, one row per test. The table below has the same data." src="docs/charts/memory-light.svg">
+  <img alt="Chart of the peak memory of OpenTUI for Rust compared with ratatui's, one row per test. The table below has the same data." src="docs/charts/memory-light.svg">
 </picture>
 
 The most memory that belonged to the process alone.
@@ -222,7 +222,7 @@ The rules for fair entries are in [SPEC.md](SPEC.md#10-fairness-rules).
 - **Noise check:** in a separate, shorter run before this one, both libraries were also compared with themselves. Of 206 comparisons, 2 showed a difference that cannot be real. With 95% intervals, up to 5% are expected. See the [noise check](results/trials/2026-12-24-m4-pro/noise-check.md).
 - **Same screens:** every measured update was checked cell by cell.
 - **Independent review:** before the measurements, a separate AI reviewer checked entries, harness and statistics. It found, for example, that hidden rows cost OpenTUI up to 44% extra work, which was fixed.
-- **Not reviewed yet** by the maintainers of ratatui or OpenTUI.
+- **Not reviewed yet** by the maintainers of ratatui or OpenTUI for Rust.
 - **No affiliation:** the author has no ties to either library.
 
 ## Limits
@@ -245,6 +245,6 @@ cargo tui-bench check
 cargo tui-bench run              # about 2 hours, or 10 minutes with --quick
 ```
 
-`cargo tui-bench readme <results.json>` writes the charts and tables of this page from a results file. The [raw report](results/2026-12-24/m4-pro/report.md) has every metric, including the baseline.
+`cargo tui-bench readme <results.json>` writes the charts and tables of this page, and the data of the website, from a results file. The [raw report](results/2026-12-24/m4-pro/report.md) has every metric, including the baseline.
 
-If you publish these numbers, please name the machine, the versions and the test, for example: "On an M4 Pro, OpenTUI 0.9.19 scrolled a list of 10,000 items faster than ratatui 0.30.2."
+If you publish these numbers, please name the machine, the versions and the test, for example: "On an M4 Pro, OpenTUI for Rust 0.9.19 scrolled a list of 10,000 items faster than ratatui 0.30.2."

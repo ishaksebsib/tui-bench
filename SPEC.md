@@ -1,6 +1,6 @@
 # tui-bench specification
 
-Status: **draft 1.0**, 2026-12-24. No official results exist yet.
+Status: **draft 1.0**, 2026-12-24. First full run: [results](results/README.md).
 
 ## 1. Question
 
@@ -15,7 +15,7 @@ Status: **draft 1.0**, 2026-12-24. No official results exist yet.
 | Entry | Version | Role |
 |---|---|---|
 | `ratatui` with its crossterm backend | 0.30.2 | contestant |
-| `opentui` (official crate from anomalyco/opentui) | 0.9.19 | contestant |
+| OpenTUI for Rust: `opentui` (official crate from anomalyco/opentui) | 0.9.19 | contestant |
 | `raw-ansi`, hand-written escape codes | this repo | baseline, not ranked |
 
 `opentui_rust` is an unrelated crate and is not tested.
@@ -157,7 +157,7 @@ Run counts are starting values. A pilot may raise them, but only before official
 4. Default frame scheduling stays on in Standard. OpenTUI keeps its 60 FPS cap, also because raising it can freeze the app ([opentui#2331](https://github.com/anomalyco/opentui/issues/2331)).
 5. Each library's maintainers are invited to review their entry before the first publication.
 6. Losing results are published like winning ones.
-7. Affiliations with any contestant are disclosed. The author has none with ratatui or OpenTUI (stated 2026-12-24).
+7. Affiliations with any contestant are disclosed. The author has none with ratatui or OpenTUI for Rust (stated 2026-12-24).
 
 ## 11. Reporting
 
