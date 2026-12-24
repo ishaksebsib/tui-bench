@@ -127,6 +127,41 @@ fn pairs<'a>(names: &[&'a str]) -> Vec<(&'a str, &'a str)> {
     }
 }
 
+/// One measurement of both contestants, for the README.
+pub struct Comparison {
+    pub workload: Workload,
+    pub unit: &'static str,
+    /// OpenTUI and ratatui, in this order.
+    pub values: [Estimate; 2],
+    /// OpenTUI ÷ ratatui. `None` when there is nothing to divide, as in an idle app.
+    pub ratio: Option<Estimate>,
+    /// `Unknown` also when a launch failed.
+    pub verdict: Verdict,
+}
+
+pub const CONTESTANTS: [&str; 2] = ["opentui", "ratatui"];
+
+/// Compares the contestants at one size, by the first metric whose name starts with one of the prefixes.
+pub fn compare(results: &Results, size: (u16, u16), prefixes: &[&str]) -> Vec<Comparison> {
+    let one = |workload: Workload| {
+        let table = Table { results, workload, size };
+        let metric = metrics(workload.kind()).into_iter().find(|m| prefixes.iter().any(|p| m.name.starts_with(p)))?;
+        let [a, b] = CONTESTANTS.map(|name| table.groups(name, metric.read));
+        if a.is_empty() || b.is_empty() {
+            return None;
+        }
+        let failed = CONTESTANTS.iter().any(|name| table.failures(name) > 0);
+        Some(Comparison {
+            workload,
+            unit: metric.unit,
+            values: [estimate(&a, metric.p), estimate(&b, metric.p)],
+            ratio: ratio(&a, &b, metric.p),
+            verdict: if failed { Verdict::Unknown } else { verdict(&a, &b, metric.p, metric.negligible) },
+        })
+    };
+    Workload::ALL.into_iter().filter_map(one).collect()
+}
+
 /// The runs of one table.
 struct Table<'a> {
     results: &'a Results,
@@ -296,12 +331,12 @@ fn write_report(out: &mut String, results: &Results) -> fmt::Result {
 }
 
 /// Three significant digits: more would overstate the precision.
-fn number(value: f64) -> String {
+pub fn number(value: f64) -> String {
     let digits = if value == 0.0 { 0 } else { (2 - value.abs().log10().floor() as i32).clamp(0, 3) };
     format!("{value:.*}", digits as usize)
 }
 
-fn show(e: &Estimate) -> String {
+pub fn show(e: &Estimate) -> String {
     match e.interval {
         Some((low, high)) => format!("{} [{}, {}]", number(e.value), number(low), number(high)),
         None => number(e.value),

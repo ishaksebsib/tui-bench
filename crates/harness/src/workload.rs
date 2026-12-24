@@ -75,6 +75,26 @@ impl Workload {
         }
     }
 
+    /// For people who read a results table.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Workload::Startup => "Startup",
+            Workload::Idle => "Idle",
+            Workload::Sparse => "One number changes",
+            Workload::Full => "Every cell changes",
+            Workload::List => "List, 10,000 items",
+            Workload::ListShort => "List, 100 items",
+            Workload::ListHuge => "List, 100,000 items",
+            Workload::ListUnicode => "List with emoji and CJK",
+            Workload::ListBurst => "List, 2,000 keys at once",
+            Workload::Stream => "Streaming text",
+            Workload::StreamUnicode => "Streaming emoji and CJK",
+            Workload::StreamBurst => "Streaming, 2,000 words at once",
+            Workload::Diff => "Code diff",
+            Workload::ResizeChat => "Resize a long chat",
+        }
+    }
+
     pub const fn name(self) -> &'static str {
         self.describe().1
     }

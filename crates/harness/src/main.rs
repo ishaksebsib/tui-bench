@@ -2,6 +2,7 @@
 
 mod machine;
 mod pty;
+mod readme;
 mod report;
 mod run;
 mod stats;
@@ -63,6 +64,7 @@ usage: cargo tui-bench <command>
       --seed <number>   repeat the order of an earlier run
       --out <folder>    where to write results.json and report.md
   report <results.json> print the report of an earlier run
+  readme <results.json> update the charts and tables in README.md and BENCHMARKS.md
   list                  list the workloads";
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -77,6 +79,12 @@ fn main() -> Result<()> {
             let results: Results = serde_json::from_reader(BufReader::new(std::fs::File::open(path)?))?;
             print!("{}", report::markdown(&results));
             Ok(())
+        }
+        Some("readme") => {
+            let path = args.next().ok_or(USAGE)?;
+            let results: Results = serde_json::from_reader(BufReader::new(std::fs::File::open(&path)?))?;
+            let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+            Ok(readme::update(root, &results, PRIMARY, &path)?)
         }
         Some("list") => {
             for workload in Workload::ALL {
