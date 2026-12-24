@@ -1,6 +1,6 @@
 # tui-bench specification
 
-Status: **draft 0.5**, 2026-12-24. No results exist yet. Rules and expectations are written before measuring on purpose.
+Status: **draft 0.6**, 2026-12-24. No results exist yet. Rules and expectations are written before measuring on purpose.
 
 ## 1. Question
 
@@ -122,7 +122,7 @@ Results from the two tracks never share a table.
 ## 9. Measurement
 
 1. Build everything first, launch each binary once to warm the disk cache, then measure.
-2. Each entry × workload × size runs in **20 fresh processes**. `startup` uses 100.
+2. Each entry × workload runs in **10 fresh processes** at 120×40 and **5** at the other sizes. `startup` uses 100 and 50.
 3. Order is shuffled in blocks with a recorded seed, so slow drift hits every entry equally.
 4. Every raw sample is stored. Outliers are reported, not removed.
 5. Processes, not updates, are the independent samples when computing confidence intervals.
