@@ -7,50 +7,82 @@ mod run;
 mod stats;
 mod sys;
 mod terminal;
+mod workload;
 
 use std::error::Error;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use report::{BASELINE, Results, Run};
-use run::{Pace, Workload, measure};
+use report::{AGAIN, BASELINE, Results, Run};
+use run::{Pace, measure};
 use stats::Rng;
+use workload::{Kind, Workload};
 
-const SPEC: &str = "draft 0.7";
+const SPEC: &str = "draft 1.0";
 const ENTRIES: [&str; 3] = [BASELINE, "ratatui", "opentui"];
 const SIZES: [(u16, u16); 3] = [(80, 24), (120, 40), (200, 60)];
 const PRIMARY: (u16, u16) = (120, 40);
 
-const FULL: Pace = Pace { warmup: 50, measured: 300, interval_ms: 33, idle_wait_ms: 6000, idle_ms: 10_000 };
-const QUICK: Pace = Pace { warmup: 20, measured: 100, interval_ms: 33, idle_wait_ms: 6000, idle_ms: 3000 };
+const FULL: Pace = Pace {
+    warmup: 50,
+    measured: 300,
+    interval_ms: 33,
+    idle_wait_ms: 6000,
+    idle_ms: 10_000,
+    burst: 2000,
+    resize_warmup: 10,
+    resize_measured: 100,
+    resize_interval_ms: 250,
+};
+const QUICK: Pace = Pace { warmup: 20, measured: 100, idle_ms: 3000, resize_warmup: 4, resize_measured: 20, ..FULL };
+/// Only to see whether the screens are right.
+const CHECK: Pace = Pace {
+    warmup: 0,
+    // Enough for the short list to turn around at its end.
+    measured: 120,
+    interval_ms: 20,
+    idle_wait_ms: 200,
+    idle_ms: 200,
+    resize_warmup: 0,
+    resize_measured: 6,
+    ..FULL
+};
 
 const USAGE: &str = "\
 usage: cargo tui-bench <command>
 
-  check                 check that every entry draws the right screens
+  check [entry]         check that every entry, or one, draws the right screens
   run [options]         measure and write a report
       --quick           a short trial at 120x40
-      --only <names>    only these workloads: startup, idle, sparse (comma separated)
-      --noise-check     run one entry twice under two names; a difference means too much noise
+      --only <names>    only these workloads, comma separated
+      --noise-check     run each entry twice under two names; a difference means too much noise
       --launches <n>    launches per combination, instead of the defaults
-      --interval <ms>   time between keys, instead of 33 (to investigate, not to publish)
       --seed <number>   repeat the order of an earlier run
       --out <folder>    where to write results.json and report.md
-  report <results.json> print the report of an earlier run";
+  report <results.json> print the report of an earlier run
+  list                  list the workloads";
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
-        Some("check") => check(),
+        Some("check") => check(args.next()),
         Some("run") => run(Options::parse(args)?),
         Some("report") => {
             let path = args.next().ok_or(USAGE)?;
             let results: Results = serde_json::from_reader(BufReader::new(std::fs::File::open(path)?))?;
             print!("{}", report::markdown(&results));
+            Ok(())
+        }
+        Some("list") => {
+            for workload in Workload::ALL {
+                let (id, name, summary) = workload.describe();
+                println!("{id:<4} {name:<15} {summary}");
+            }
             Ok(())
         }
         _ => {
@@ -65,7 +97,6 @@ struct Options {
     noise_check: bool,
     only: Vec<Workload>,
     launches: Option<usize>,
-    interval_ms: Option<u64>,
     seed: u64,
     out: Option<PathBuf>,
 }
@@ -77,7 +108,6 @@ impl Options {
             noise_check: false,
             only: Workload::ALL.to_vec(),
             launches: None,
-            interval_ms: None,
             seed: now_unix() % 1_000_000,
             out: None,
         };
@@ -87,20 +117,35 @@ impl Options {
                 "--quick" => options.quick = true,
                 "--noise-check" => options.noise_check = true,
                 "--launches" => options.launches = Some(value()?.parse()?),
-                "--interval" => options.interval_ms = Some(value()?.parse()?),
                 "--seed" => options.seed = value()?.parse()?,
                 "--out" => options.out = Some(value()?.into()),
                 "--only" => {
                     let find = |name: &str| Workload::ALL.into_iter().find(|w| w.name() == name);
                     options.only = value()?
                         .split(',')
-                        .map(|name| find(name).ok_or(format!("unknown workload {name:?}")))
+                        .map(|name| find(name).ok_or(format!("unknown workload {name:?}; see `cargo tui-bench list`")))
                         .collect::<std::result::Result<_, _>>()?;
                 }
                 _ => return Err(format!("unknown option {arg:?}\n\n{USAGE}").into()),
             }
         }
         Ok(options)
+    }
+
+    /// SPEC.md section 9: how many fresh processes each combination gets.
+    fn launches(&self, workload: Workload, size: (u16, u16)) -> usize {
+        let primary = size == PRIMARY;
+        if !primary && (self.quick || !workload.every_size()) {
+            return 0;
+        }
+        self.launches.unwrap_or(match (workload.kind(), self.quick, primary) {
+            (Kind::Startup, true, _) => 10,
+            (_, true, _) => 3,
+            (Kind::Startup, false, true) => 100,
+            (Kind::Startup, false, false) => 50,
+            (_, false, true) => 10,
+            (_, false, false) => 5,
+        })
     }
 }
 
@@ -134,23 +179,6 @@ fn build_all() -> Result<Vec<(String, PathBuf)>> {
     ENTRIES.iter().map(|entry| Ok((entry.to_string(), build(entry)?))).collect()
 }
 
-/// Runs every workload once, briefly, at every size.
-fn check() -> Result<()> {
-    let pace = Pace { warmup: 0, measured: 12, interval_ms: 50, idle_wait_ms: 200, idle_ms: 200 };
-    let mut failures = 0;
-    for (entry, program) in build_all()? {
-        for workload in Workload::ALL {
-            for (cols, rows) in SIZES {
-                let sample = measure(&program, workload, (cols, rows), &pace);
-                let verdict = sample.error.as_deref().unwrap_or("ok");
-                failures += u32::from(sample.error.is_some());
-                println!("{entry:<10} {:<8} {cols}x{rows}: {verdict}", workload.name());
-            }
-        }
-    }
-    if failures > 0 { Err(format!("{failures} checks failed").into()) } else { Ok(()) }
-}
-
 struct Job<'a> {
     entry: &'a str,
     program: &'a Path,
@@ -158,32 +186,52 @@ struct Job<'a> {
     size: (u16, u16),
 }
 
-/// SPEC.md section 9: how many fresh processes each combination gets.
-fn launches(workload: Workload, size: (u16, u16), quick: bool) -> usize {
-    match (workload, quick, size == PRIMARY) {
-        (_, true, false) => 0,
-        (Workload::Startup, true, true) => 10,
-        (_, true, true) => 3,
-        (Workload::Startup, false, true) => 100,
-        (Workload::Startup, false, false) => 50,
-        (_, false, true) => 10,
-        (_, false, false) => 5,
+/// Runs every workload once, briefly. Nothing is timed, so several run side by side.
+fn check(only: Option<String>) -> Result<()> {
+    let programs = match only {
+        Some(entry) => vec![(entry.clone(), build(&entry)?)],
+        None => build_all()?,
+    };
+    let mut jobs = Vec::new();
+    for (entry, program) in &programs {
+        for workload in Workload::ALL {
+            let sizes = SIZES.into_iter().filter(|size| *size == PRIMARY || workload.every_size());
+            jobs.extend(sizes.map(|size| Job { entry, program, workload, size }));
+        }
+    }
+    let next = Mutex::new(jobs.iter());
+    let failures = Mutex::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                while let Some(job) = { next.lock().unwrap().next() } {
+                    let sample = measure(job.program, job.workload, job.size, &CHECK);
+                    let verdict = sample.error.as_deref().unwrap_or("ok");
+                    let (cols, rows) = job.size;
+                    println!("{:<8} {:<14} {cols}x{rows}: {verdict}", job.entry, job.workload.name());
+                    *failures.lock().unwrap() += u32::from(sample.error.is_some());
+                }
+            });
+        }
+    });
+    match failures.into_inner()? {
+        0 => {
+            println!("all {} checks passed", jobs.len());
+            Ok(())
+        }
+        failures => Err(format!("{failures} of {} checks failed", jobs.len()).into()),
     }
 }
 
 fn run(options: Options) -> Result<()> {
     let mut programs = build_all()?;
     if options.noise_check {
-        programs.retain(|(entry, _)| entry == "ratatui");
-        let again = ("ratatui-again".to_owned(), programs[0].1.clone());
-        programs.push(again);
+        programs.retain(|(entry, _)| entry != BASELINE);
+        let copies: Vec<_> =
+            programs.iter().map(|(entry, program)| (format!("{entry}{AGAIN}"), program.clone())).collect();
+        programs.extend(copies);
     }
-    let mut pace = if options.quick { QUICK } else { FULL };
-    pace.interval_ms = options.interval_ms.unwrap_or(pace.interval_ms);
-    let launches = |workload, size| match launches(workload, size, options.quick) {
-        0 => 0,
-        default => options.launches.unwrap_or(default),
-    };
+    let pace = if options.quick { QUICK } else { FULL };
     let warnings = machine::warnings();
     warnings.iter().for_each(|warning| eprintln!("warning: {warning}"));
 
@@ -194,30 +242,29 @@ fn run(options: Options) -> Result<()> {
 
     let mut rng = Rng(options.seed);
     let mut jobs: Vec<Job> = Vec::new();
-    let most = options.only.iter().map(|&w| launches(w, PRIMARY)).max().unwrap_or(0);
+    let most = options.only.iter().map(|&workload| options.launches(workload, PRIMARY)).max().unwrap_or(0);
     // Each round holds every remaining combination once, in random order, so that slow changes in
     // the machine's speed hit all entries alike.
     for round in 0..most {
         let start = jobs.len();
         for &workload in &options.only {
-            for size in SIZES {
-                if round < launches(workload, size) {
-                    jobs.extend(programs.iter().map(|(entry, program)| Job { entry, program, workload, size }));
-                }
+            for size in SIZES.into_iter().filter(|&size| round < options.launches(workload, size)) {
+                jobs.extend(programs.iter().map(|(entry, program)| Job { entry, program, workload, size }));
             }
         }
         rng.shuffle(&mut jobs[start..]);
     }
 
+    let mode = match () {
+        () if options.noise_check => "noise check",
+        () if options.launches.is_some() => "custom",
+        () if options.quick => "quick",
+        () => "full",
+    };
     let mut results = Results {
         spec: SPEC.to_owned(),
         started_unix: now_unix(),
-        mode: match (options.noise_check, options.quick) {
-            (true, _) => "noise check".to_owned(),
-            _ if options.launches.is_some() || options.interval_ms.is_some() => "custom".to_owned(),
-            (_, true) => "quick".to_owned(),
-            _ => "full".to_owned(),
-        },
+        mode: mode.to_owned(),
         machine: machine::Machine::detect(),
         warnings,
         seed: options.seed,

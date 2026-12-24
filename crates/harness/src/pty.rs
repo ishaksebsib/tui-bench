@@ -6,6 +6,7 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
 
@@ -22,17 +23,16 @@ pub struct Pty {
     master: File,
 }
 
+/// Held while descriptors are open that a child started by another thread must not inherit.
+static SPAWNING: Mutex<()> = Mutex::new(());
+
 /// A made-up but fixed cell size in pixels, for programs that ask.
 pub const CELL_PIXELS: (u16, u16) = (9, 18);
 
 impl Pty {
-    pub fn spawn(program: &Path, args: &[&str], cols: u16, rows: u16) -> io::Result<Pty> {
-        let mut size = libc::winsize {
-            ws_row: rows,
-            ws_col: cols,
-            ws_xpixel: cols * CELL_PIXELS.0,
-            ws_ypixel: rows * CELL_PIXELS.1,
-        };
+    pub fn spawn(program: &Path, args: &[String], cols: u16, rows: u16) -> io::Result<Pty> {
+        let _guard = SPAWNING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut size = winsize(cols, rows);
         let (mut master, mut slave) = (-1, -1);
         // SAFETY: all pointers are valid for the call; null means "no name" and "default modes".
         let result = unsafe {
@@ -98,4 +98,18 @@ impl Pty {
         self.master.write_all(bytes)?;
         Ok(at)
     }
+
+    /// Changes the terminal's size, which signals the program. Returns the moment just before.
+    pub fn resize(&mut self, cols: u16, rows: u16) -> io::Result<Instant> {
+        let (size, at) = (winsize(cols, rows), Instant::now());
+        // SAFETY: TIOCSWINSZ reads the winsize we pass.
+        match unsafe { libc::ioctl(self.master.as_raw_fd(), libc::TIOCSWINSZ, &raw const size) } {
+            0 => Ok(at),
+            _ => Err(io::Error::last_os_error()),
+        }
+    }
+}
+
+fn winsize(cols: u16, rows: u16) -> libc::winsize {
+    libc::winsize { ws_row: rows, ws_col: cols, ws_xpixel: cols * CELL_PIXELS.0, ws_ypixel: rows * CELL_PIXELS.1 }
 }

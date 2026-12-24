@@ -15,6 +15,10 @@ pub struct Machine {
     pub commit: String,
     /// Changes in the working tree that the commit does not show.
     pub uncommitted_changes: bool,
+    /// Hash of the exact dependency versions.
+    pub lockfile: String,
+    pub build: String,
+    pub opentui_native: String,
 }
 
 /// The trimmed output, or an empty string when the command is missing or fails.
@@ -37,6 +41,15 @@ fn read(path: &str) -> String {
 fn field(text: &str, name: &str) -> String {
     let line = text.lines().find(|line| line.starts_with(name)).unwrap_or_default();
     line.split_once([':', '=']).map_or("", |(_, value)| value).trim().trim_matches('"').to_owned()
+}
+
+/// Must match `[profile.release]` in Cargo.toml.
+const BUILD: &str = "opt-level 3, fat LTO, 1 codegen unit, default CPU, system allocator, default features";
+
+fn opentui_native() -> String {
+    let folder = std::env::var("OPENTUI_LIB_DIR").unwrap_or("vendor/opentui-native".into());
+    let hash = run("git", &["hash-object", "--no-filters", &format!("{folder}/libopentui.a")]);
+    format!("version 0.9.19, libopentui.a git hash {}", &hash[..hash.len().min(12)])
 }
 
 impl Machine {
@@ -63,6 +76,9 @@ impl Machine {
             rustc: run("rustc", &["--version"]),
             commit: run("git", &["rev-parse", "--short", "HEAD"]),
             uncommitted_changes: !run("git", &["status", "--porcelain"]).is_empty(),
+            lockfile: run("git", &["hash-object", "Cargo.lock"]).chars().take(12).collect(),
+            build: BUILD.to_owned(),
+            opentui_native: opentui_native(),
         }
     }
 }

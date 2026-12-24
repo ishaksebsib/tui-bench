@@ -10,6 +10,8 @@ pub struct Usage {
     pub cpu: Duration,
     /// Instructions and cycles, where the system counts them per process without special rights.
     pub counters: Option<(u64, u64)>,
+    /// The most memory that ever belonged to this process alone, in bytes, where known.
+    pub peak_footprint: Option<u64>,
 }
 
 #[cfg(target_os = "macos")]
@@ -27,7 +29,11 @@ pub fn usage(pid: libc::pid_t) -> io::Result<Usage> {
     // These fields count Mach ticks, not nanoseconds. On Apple silicon one tick is 41.67 ns.
     let ticks = u128::from(info.ri_user_time + info.ri_system_time);
     let nanos = ticks * u128::from(timebase.numer) / u128::from(timebase.denom);
-    Ok(Usage { cpu: Duration::from_nanos(nanos as u64), counters: Some((info.ri_instructions, info.ri_cycles)) })
+    Ok(Usage {
+        cpu: Duration::from_nanos(nanos as u64),
+        counters: Some((info.ri_instructions, info.ri_cycles)),
+        peak_footprint: Some(info.ri_lifetime_max_phys_footprint),
+    })
 }
 
 #[cfg(target_os = "linux")]
@@ -39,7 +45,7 @@ pub fn usage(pid: libc::pid_t) -> io::Result<Usage> {
         let text = std::fs::read_to_string(task?.path().join("schedstat"))?;
         nanos += text.split(' ').next().and_then(|n| n.parse::<u64>().ok()).ok_or(io::ErrorKind::InvalidData)?;
     }
-    Ok(Usage { cpu: Duration::from_nanos(nanos), counters: None })
+    Ok(Usage { cpu: Duration::from_nanos(nanos), counters: None, peak_footprint: None })
 }
 
 pub struct Exit {
