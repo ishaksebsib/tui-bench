@@ -114,13 +114,13 @@ nav a{background:var(--fg);color:var(--bg);padding:0 26px;border:0}
 </head>
 <body>
 <aside>
-  <a class="logo" href="https://github.com/ishaksebsib/tui-bench"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M0 2h8v5H0zM0 9h16v5H0z"/></svg>tui-bench</a>
+  <a class="logo" target="_blank" rel="noopener" href="https://github.com/ishaksebsib/tui-bench"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M0 2h8v5H0zM0 9h16v5H0z"/></svg>tui-bench</a>
   <div class="score" id="score"></div>
   <h1>Which Rust TUI<br><span id="ask"></span></h1>
-  <footer><a href="https://github.com/ishaksebsib/tui-bench/blob/main/BENCHMARKS.md">Report</a><a href="https://github.com/ishaksebsib/tui-bench/blob/main/SPEC.md">Method</a><a href="https://github.com/ishaksebsib/tui-bench/tree/main/results">Data</a></footer>
+  <footer><a target="_blank" rel="noopener" href="https://github.com/ishaksebsib/tui-bench/blob/main/BENCHMARKS.md">Report</a><a target="_blank" rel="noopener" href="https://github.com/ishaksebsib/tui-bench/blob/main/SPEC.md">Method</a><a target="_blank" rel="noopener" href="https://github.com/ishaksebsib/tui-bench/tree/main/results">Data</a></footer>
 </aside>
 <main>
-  <nav><fieldset id="tabs"></fieldset><a href="https://github.com/ishaksebsib/tui-bench">GitHub&nbsp;↗</a></nav>
+  <nav><fieldset id="tabs"></fieldset><a target="_blank" rel="noopener" href="https://github.com/ishaksebsib/tui-bench">GitHub&nbsp;↗</a></nav>
   <div class="chart" id="chart" role="table" aria-label="Results"></div>
 </main>
 <div id="tip" role="tooltip"></div>
@@ -161,7 +161,7 @@ function show(tab){
   rows.forEach(t=>wins[t.metrics[tab].winner]++);
   $('ask').textContent=TABS[tab][1];
   $('score').innerHTML=[['ratatui','ratatui','r-c','ratatui/ratatui'],['opentui','OpenTUI<i>Rust</i>','o-c','anomalyco/opentui/tree/main/packages/rust']].map(([id,name,c,repo])=>
-    `<div class="${c}"><a href="https://github.com/${repo}">${name}<b aria-hidden="true">↗</b></a><p>${digits(wins[id])}<span class="sr">${wins[id]} of ${rows.length}</span><small>wins</small></p></div>`).join('');
+    `<div class="${c}"><a target="_blank" rel="noopener" href="https://github.com/${repo}">${name}<b aria-hidden="true">↗</b></a><p>${digits(wins[id])}<span class="sr">${wins[id]} of ${rows.length}</span><small>wins</small></p></div>`).join('');
   $('chart').innerHTML='<div class="row head" role="row"><span role="columnheader">Shorter is better, scaled per row</span><span role="columnheader">ratatui</span><span role="columnheader">OpenTUI<i>Rust</i></span></div>'+
     rows.map(t=>{const m=t.metrics[tab], max=Math.max(m.ratatui.high,m.opentui.high), [n,tag]=NAMES[t.id];
       return `<div class="row" role="row"><div role="rowheader" class="name" data-id="${t.id}">${n}${tag?`<i>${tag}</i>`:''}${icon(n+(tag?' '+tag:''))}</div>${val('l','ratatui',m)}${half('l','ratatui',m,max)}${half('r','opentui',m,max)}${val('r','opentui',m)}</div>`}).join('');
